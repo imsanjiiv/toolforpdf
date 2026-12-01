@@ -33,7 +33,7 @@ const Footer = () => {
             </p>
             <div className="mt-5 flex items-center gap-2">
               {[
-                { Icon: Globe, href: "https://isanjiiv.github.io/", label: "Website" },
+                { Icon: Globe, href: "https://imsanjiiv.github.io/", label: "Website" },
                 { Icon: Instagram, href: "https://www.instagram.com/isanjiiv", label: "Instagram" },
                 { Icon: Linkedin, href: "https://www.linkedin.com/in/isanjiiv", label: "LinkedIn" },
                 { Icon: Youtube, href: "https://m.youtube.com/@isanjiiv", label: "YouTube" },
@@ -80,7 +80,7 @@ const Footer = () => {
             Made with{" "}
             <Heart className="inline h-4 w-4 text-destructive" fill="currentColor" /> by{" "}
             <a
-              href="https://isanjiiv.github.io/"
+              href="https://imsanjiiv.github.io/"
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-foreground transition-smooth hover:text-primary-deep"
