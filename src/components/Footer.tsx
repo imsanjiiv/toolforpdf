@@ -1,4 +1,4 @@
-import { Instagram, Linkedin, Youtube, Github, Mail, Globe } from "lucide-react";
+import { Instagram, Linkedin, Youtube, Github, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import Logo from "@/components/Logo";
 import { getTool } from "@/lib/tools";
@@ -13,11 +13,12 @@ const EMAIL = "sanjeev753304@gmail.com";
 const GITHUB = "https://github.com/imsanjiiv";
 
 const socials = [
-  { Icon: Globe, href: "https://imsanjiiv.github.io/", label: "Website" },
-  { Icon: Instagram, href: "https://www.instagram.com/imsanjiiv", label: "Instagram" },
   { Icon: Linkedin, href: "https://www.linkedin.com/in/imsanjiiv", label: "LinkedIn" },
+  { Icon: Github, href: GITHUB, label: "GitHub" },
+  { Icon: Instagram, href: "https://www.instagram.com/imsanjiiv", label: "Instagram" },
   { Icon: Youtube, href: "https://www.youtube.com/@imsanjiiv", label: "YouTube" },
   { Icon: XIcon, href: "https://x.com/imsanjiiv1", label: "X" },
+  { Icon: Mail, href: `mailto:${EMAIL}`, label: "Email" },
 ];
 
 const toolColumns = [
@@ -34,10 +35,10 @@ const Footer = () => (
         <div>
           <Logo />
           <p className="mt-3 text-sm text-muted-foreground">Your PDFs. Simplified.</p>
-          <div className="-ml-2 mt-3 flex items-center">
+          <div className="mt-5 flex flex-wrap items-center gap-2">
             {socials.map(({ Icon, href, label }) => (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-smooth hover:bg-secondary hover:text-foreground">
-                <Icon className="h-4 w-4" />
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-foreground text-background transition-smooth hover:-translate-y-1 hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:h-12 sm:w-12">
+                <Icon className="h-5 w-5" />
               </a>
             ))}
           </div>
