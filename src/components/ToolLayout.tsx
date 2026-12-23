@@ -4,8 +4,8 @@ import { ChevronRight, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { categoryColor, categoryLabel, getTool } from "@/lib/tools";
-import { cn } from "@/lib/utils";
+import { categoryLabel, getTool } from "@/lib/tools";
+import ToolIcon from "@/components/ToolIcon";
 
 interface Props {
   children: ReactNode;
@@ -29,8 +29,6 @@ const ToolLayout = ({ children }: Props) => {
     );
   }
 
-  const Icon = tool.icon;
-
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
@@ -51,9 +49,7 @@ const ToolLayout = ({ children }: Props) => {
               </ol>
             </nav>
             <div className="mt-5 flex items-center gap-4">
-              <div className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-2xl", categoryColor[tool.category])}>
-                <Icon className="h-7 w-7" strokeWidth={2} />
-              </div>
+              <ToolIcon tool={tool} className="h-14 w-14" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">{tool.name}</h1>
                 <p className="mt-0.5 text-muted-foreground">{tool.description}</p>

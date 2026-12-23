@@ -3,7 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Download, FileArchive, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBytes, savedPercent } from "@/lib/pdf/files";
-import { relatedTools, toolColor } from "@/lib/tools";
+import { relatedTools } from "@/lib/tools";
+import ToolIcon from "@/components/ToolIcon";
 import { cn } from "@/lib/utils";
 
 export interface OutputFile { name: string; blob: Blob }
@@ -148,11 +149,10 @@ const ResultPanel = ({ output, onReset, onBack }: Props) => {
           <h3 className="mb-3 text-sm font-bold text-foreground">Related tools</h3>
           <ul className="grid gap-3 sm:grid-cols-2">
             {related.map((t) => {
-              const Icon = t.icon;
               return (
                 <li key={t.slug}>
                   <Link to={`/tools/${t.slug}`} className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-smooth hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", toolColor[t.slug])}><Icon className="h-4 w-4" /></span>
+                    <ToolIcon tool={t} className="h-10 w-10" />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{t.name}</span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-smooth group-hover:text-foreground" aria-hidden />
                   </Link>

@@ -43,6 +43,7 @@
     --radius: 1rem;
 
     /* One colour per tool category */
+    --tool-icon-foreground: 0 0% 100%;
     --tool-organize: 217 91% 55%;
     --tool-optimize: 160 84% 33%;
     --tool-convert-to: 24 95% 48%;
