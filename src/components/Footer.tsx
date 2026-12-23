@@ -37,8 +37,8 @@ const Footer = () => (
           <p className="mt-3 text-sm text-muted-foreground">Your PDFs. Simplified.</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {socials.map(({ Icon, href, label }) => (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-foreground text-background transition-smooth hover:-translate-y-1 hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card">
-                <Icon className="h-6 w-6" />
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-foreground text-background transition-smooth hover:-translate-y-1 hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card">
+                <Icon className="h-5 w-5" />
               </a>
             ))}
           </div>
