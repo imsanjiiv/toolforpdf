@@ -4,7 +4,7 @@ import { Construction, Loader2 } from "lucide-react";
 import ToolLayout from "@/components/ToolLayout";
 
 const ComingSoon = () => (
-  <div className="rounded-3xl border border-dashed border-border bg-secondary/40 p-12 text-center">
+  <div className="rounded-2xl border border-dashed border-border bg-secondary/40 p-12 text-center">
     <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-primary/15 text-primary-deep">
       <Construction className="h-7 w-7" />
     </div>

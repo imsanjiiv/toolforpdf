@@ -1,7 +1,7 @@
-import { Heart, Instagram, Linkedin, Youtube, Github, Mail, Globe } from "lucide-react";
+import { Instagram, Linkedin, Youtube, Github, Mail, Globe } from "lucide-react";
 import { Link } from "react-router-dom";
-import { tools, categoryLabel, ToolCategory } from "@/lib/tools";
-import appIcon from "@/assets/app-icon.png";
+import Logo from "@/components/Logo";
+import { getTool } from "@/lib/tools";
 
 const XIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
@@ -9,78 +9,83 @@ const XIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
+const EMAIL = "sanjeev753304@gmail.com";
+const GITHUB = "https://github.com/imsanjiiv";
+
 const socials = [
   { Icon: Globe, href: "https://imsanjiiv.github.io/", label: "Website" },
   { Icon: Instagram, href: "https://www.instagram.com/imsanjiiv", label: "Instagram" },
   { Icon: Linkedin, href: "https://www.linkedin.com/in/imsanjiiv", label: "LinkedIn" },
   { Icon: Youtube, href: "https://www.youtube.com/@imsanjiiv", label: "YouTube" },
-  { Icon: Github, href: "https://github.com/imsanjiiv", label: "GitHub" },
   { Icon: XIcon, href: "https://x.com/imsanjiiv1", label: "X" },
-  { Icon: Mail, href: "mailto:sanjeev753304@gmail.com", label: "Email" },
 ];
 
-const Footer = () => {
-  const cats: ToolCategory[] = ["organize", "convert-to", "convert-from", "edit"];
+const toolColumns = [
+  ["merge-pdf", "split-pdf", "compress-pdf", "organize-pdf", "edit-pdf"],
+  ["pdf-to-word", "word-to-pdf", "jpg-to-pdf", "pdf-to-jpg", "protect-pdf"],
+];
 
-  return (
-    <footer className="mt-8 border-t border-border bg-secondary/50">
-      <div className="container py-12">
-        <div className="grid gap-10 md:grid-cols-6">
-          <div className="md:col-span-2">
-            <Link to="/" className="flex items-center gap-2.5 font-display text-lg font-extrabold md:text-xl">
-              <img src={appIcon} alt="TOOL FOR PDF logo" className="h-9 w-9 object-contain" />
-              <span className="flex items-baseline gap-1">
-                <span className="text-foreground">TOOL</span>
-                <span className="text-sm font-semibold text-muted-foreground md:text-base">FOR</span>
-                <span className="text-primary-deep">PDF</span>
-              </span>
-            </Link>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              PDF tools that run in your browser. Your files are processed on your own device and are not uploaded.
-            </p>
-          </div>
+const linkClass = "text-sm text-muted-foreground transition-smooth hover:text-foreground";
 
-          {cats.map((c) => (
-            <div key={c}>
-              <h4 className="mb-4 text-sm font-semibold text-foreground">{categoryLabel[c]}</h4>
-              <ul className="space-y-2.5">
-                {tools.filter((t) => t.category === c).map((t) => (
-                  <li key={t.slug}>
-                    <Link
-                      to={`/tools/${t.slug}`}
-                      className="text-sm text-muted-foreground transition-smooth hover:text-primary-deep"
-                    >
-                      {t.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-
-        <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} TOOL FOR PDF</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span>
-              Made with <Heart className="inline h-4 w-4 text-destructive" fill="currentColor" aria-label="love" /> by{" "}
-              <a href="https://imsanjiiv.github.io/" target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground transition-smooth hover:text-primary-deep">
-                Sanjeev Kumar
+const Footer = () => (
+  <footer className="border-t border-border bg-card">
+    <div className="container py-10">
+      <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div>
+          <Logo />
+          <p className="mt-3 text-sm text-muted-foreground">Your PDFs. Simplified.</p>
+          <div className="-ml-2 mt-3 flex items-center">
+            {socials.map(({ Icon, href, label }) => (
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-smooth hover:bg-secondary hover:text-foreground">
+                <Icon className="h-4 w-4" />
               </a>
-            </span>
-            <span className="flex items-center gap-0.5">
-              {socials.map(({ Icon, href, label }) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-smooth hover:text-foreground">
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
-            </span>
+            ))}
           </div>
         </div>
+
+        {toolColumns.map((col, i) => (
+          <nav key={i} aria-label={i === 0 ? "Popular tools" : "Convert and protect"}>
+            <h2 className="mb-3 text-sm font-bold text-foreground">{i === 0 ? "Popular tools" : "Convert & protect"}</h2>
+            <ul className="space-y-2">
+              {col.map((slug) => (
+                <li key={slug}>
+                  <Link to={`/tools/${slug}`} className={linkClass}>{getTool(slug)?.name}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+
+        <nav aria-label="Information">
+          <h2 className="mb-3 text-sm font-bold text-foreground">Information</h2>
+          <ul className="space-y-2">
+            <li><Link to="/privacy" className={linkClass}>Privacy Policy</Link></li>
+            <li><Link to="/terms" className={linkClass}>Terms of Use</Link></li>
+            <li>
+              <a href={GITHUB} target="_blank" rel="noopener noreferrer" className={`${linkClass} flex items-center gap-1.5`}>
+                <Github className="h-4 w-4" /> GitHub
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${EMAIL}`} className={`${linkClass} flex items-center gap-1.5 break-all`}>
+                <Mail className="h-4 w-4 shrink-0" /> {EMAIL}
+              </a>
+            </li>
+          </ul>
+        </nav>
       </div>
-    </footer>
-  );
-};
+
+      <div className="mt-8 flex flex-col gap-2 border-t border-border pt-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <p>© {new Date().getFullYear()} TOOL FOR PDF</p>
+        <p>
+          Designed &amp; Developed by{" "}
+          <a href="https://imsanjiiv.github.io/" target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline-offset-4 hover:underline">
+            Sanjeev Kumar
+          </a>
+        </p>
+      </div>
+    </div>
+  </footer>
+);
 
 export default Footer;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseName, escapeHtml, formatBytes, savedPercent, sniffKind } from "@/lib/pdf/files";
 import { parsePageList, parseRangeGroups, toRangeString } from "@/lib/pdf/pages";
 import { isWinAnsi, sanitizeHtml } from "@/lib/convert/htmlPdf";
-import { searchTools, tools } from "@/lib/tools";
+import { relatedTools, searchTools, tools } from "@/lib/tools";
 
 const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 
@@ -89,5 +89,20 @@ describe("tool search", () => {
     expect(searchTools("", "security").map((t) => t.slug)).toEqual(["protect-pdf", "unlock-pdf"]);
     expect(searchTools("word", "convert-to").map((t) => t.slug)).toEqual(["word-to-pdf"]);
     expect(searchTools("zzzz")).toEqual([]);
+  });
+});
+
+describe("tool groups", () => {
+  it("the Convert PDF menu entry shows both converter categories and nothing else", () => {
+    const found = searchTools("", "convert");
+    expect(found).toHaveLength(10);
+    expect(found.every((t) => t.category === "convert-to" || t.category === "convert-from")).toBe(true);
+  });
+  it("related tools never include the tool itself and start with its own category", () => {
+    const related = relatedTools("protect-pdf");
+    expect(related).toHaveLength(4);
+    expect(related.map((t) => t.slug)).not.toContain("protect-pdf");
+    expect(related[0].slug).toBe("unlock-pdf");
+    expect(relatedTools("no-such-tool")).toEqual([]);
   });
 });

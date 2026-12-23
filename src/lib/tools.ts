@@ -66,46 +66,33 @@ export const tools: Tool[] = [
   { slug: "unlock-pdf", name: "Unlock PDF", description: "Remove the password from a PDF you can open.", icon: Unlock, category: "security", available: true },
 ];
 
-// A varied palette so icons never stay fixed to a single (yellow) hue.
-// Each entry pairs a soft tinted background with a vivid foreground.
-const iconPalette: string[] = [
-  "bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300",
-  "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
-  "bg-orange-100 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300",
-  "bg-purple-100 text-purple-600 dark:bg-purple-500/15 dark:text-purple-300",
-  "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300",
-  "bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300",
-  "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
-  "bg-teal-100 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300",
-  "bg-pink-100 text-pink-600 dark:bg-pink-500/15 dark:text-pink-300",
-  "bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300",
-  "bg-lime-100 text-lime-600 dark:bg-lime-500/15 dark:text-lime-300",
-  "bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-500/15 dark:text-fuchsia-300",
-  "bg-cyan-100 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-300",
-  "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-300",
-  "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300",
-  "bg-green-100 text-green-600 dark:bg-green-500/15 dark:text-green-300",
-];
-
-const pickRandom = () => iconPalette[Math.floor(Math.random() * iconPalette.length)];
-
-// Per-tool randomized colors (stable for the lifetime of the module load).
-export const toolColor: Record<string, string> = tools.reduce((acc, t) => {
-  acc[t.slug] = pickRandom();
-  return acc;
-}, {} as Record<string, string>);
-
-// Category fallback colors — also randomized, kept for ToolLayout header.
+// One colour per category (soft tinted tile, vivid icon), so a tool's group is recognisable at a glance.
 export const categoryColor: Record<ToolCategory, string> = {
-  organize: pickRandom(),
-  optimize: pickRandom(),
-  "convert-to": pickRandom(),
-  "convert-from": pickRandom(),
-  edit: pickRandom(),
-  security: pickRandom(),
+  organize: "bg-tool-organize/10 text-tool-organize",
+  optimize: "bg-tool-optimize/10 text-tool-optimize",
+  "convert-to": "bg-tool-convert-to/10 text-tool-convert-to",
+  "convert-from": "bg-tool-convert-from/10 text-tool-convert-from",
+  edit: "bg-tool-edit/10 text-tool-edit",
+  security: "bg-tool-security/10 text-tool-security",
 };
 
+export const toolColor: Record<string, string> = Object.fromEntries(tools.map((t) => [t.slug, categoryColor[t.category]]));
+
+/** A filter value: one category, both converter categories together, or everything. */
+export type ToolFilter = ToolCategory | "convert" | "all";
+
+export const inFilter = (t: Tool, filter: ToolFilter) =>
+  filter === "all" || t.category === filter || (filter === "convert" && t.category.startsWith("convert"));
+
 export const getTool = (slug: string) => tools.find((t) => t.slug === slug);
+
+/** Up to four other tools to offer after a job: the same category first, then the rest of the catalogue. */
+export function relatedTools(slug: string, count = 4): Tool[] {
+  const tool = getTool(slug);
+  if (!tool) return [];
+  const others = tools.filter((t) => t.slug !== slug);
+  return [...others.filter((t) => t.category === tool.category), ...others.filter((t) => t.category !== tool.category)].slice(0, count);
+}
 
 /** Extra words people search for, per tool. */
 const keywords: Record<string, string> = {
@@ -134,10 +121,10 @@ const keywords: Record<string, string> = {
 };
 
 /** Tools matching a free-text query (every word must match) and an optional category. */
-export function searchTools(query: string, category: ToolCategory | "all" = "all"): Tool[] {
+export function searchTools(query: string, category: ToolFilter = "all"): Tool[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return tools.filter((t) => {
-    if (category !== "all" && t.category !== category) return false;
+    if (!inFilter(t, category)) return false;
     const hay = `${t.name} ${t.description} ${categoryLabel[t.category]} ${keywords[t.slug] ?? ""}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });

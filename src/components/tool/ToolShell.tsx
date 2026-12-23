@@ -114,7 +114,7 @@ const ToolShell = ({
   if (!inputs.length) {
     return (
       <div className="space-y-5">
-        <FileDropzone onFiles={addFiles} accept={accept.picker} multiple={multiple} label={dropLabel} hint={dropHint} />
+        <FileDropzone onFiles={addFiles} accept={accept.picker} multiple={multiple} label={dropLabel} hint={dropHint} formats={accept.label} />
         {notice && <Notice>{notice}</Notice>}
       </div>
     );
@@ -130,7 +130,7 @@ const ToolShell = ({
         {inputs.map((x, i) => (
           <li key={x.id} className="flex items-center gap-3 px-4 py-3">
             {isImage ? <Thumb file={x.file} /> : (
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
                 {x.locked ? <Lock className="h-5 w-5" /> : isPdf ? <FileText className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
               </span>
             )}
@@ -169,8 +169,8 @@ const ToolShell = ({
         ))}
       </ul>
 
-      {multiple && s.status !== "running" && (
-        <FileDropzone onFiles={addFiles} accept={accept.picker} multiple compact label="Add more files" />
+      {s.status !== "running" && (
+        <FileDropzone onFiles={addFiles} accept={accept.picker} multiple={multiple} compact label={multiple ? "Add more files" : "Replace file"} />
       )}
 
       {s.status === "running" ? (
@@ -206,9 +206,9 @@ const ToolShell = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
             <Button variant="ghost" onClick={startOver}>Start over</Button>
-            <Button variant="hero" size="lg" disabled={!ready} onClick={() => job.run((ctx) => run(inputs, ctx))}>
+            <Button variant="hero" size="lg" className="sm:min-w-48" disabled={!ready} onClick={() => job.run((ctx) => run(inputs, ctx))}>
               {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {actionLabel}
             </Button>
@@ -225,7 +225,7 @@ const ToolShell = ({
 };
 
 export const Notice = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-2xl border border-border bg-secondary/50 px-4 py-3 text-sm leading-relaxed text-muted-foreground">{children}</div>
+  <div className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm leading-relaxed text-muted-foreground">{children}</div>
 );
 
 export default ToolShell;

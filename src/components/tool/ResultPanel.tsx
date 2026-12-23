@@ -1,7 +1,10 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, FileArchive, Info, Loader2 } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowRight, CheckCircle2, Download, FileArchive, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBytes, savedPercent } from "@/lib/pdf/files";
+import { relatedTools, toolColor } from "@/lib/tools";
+import { cn } from "@/lib/utils";
 
 export interface OutputFile { name: string; blob: Blob }
 export interface ToolOutput {
@@ -49,14 +52,19 @@ const ResultPanel = ({ output, onReset, onBack }: Props) => {
     }
   };
 
+  const { slug = "" } = useParams();
+  const related = relatedTools(slug);
   const none = files.length === 0;
   const images = files.every((f) => f.blob.type.startsWith("image/"));
 
   return (
-    <div className="animate-fade-in-up rounded-3xl border border-border bg-card p-6 shadow-card sm:p-8" data-testid="result-panel">
+    <div className="space-y-5">
+    <div className="animate-fade-in-up rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8" data-testid="result-panel">
       <div className="text-center">
-        {none ? <Info className="mx-auto h-12 w-12 text-muted-foreground" /> : <CheckCircle2 className="mx-auto h-12 w-12 text-success" />}
-        <h2 className="mt-3 font-display text-xl font-bold text-foreground">{output.title}</h2>
+        <div className={cn("mx-auto grid h-14 w-14 place-items-center rounded-full", none ? "bg-secondary text-muted-foreground" : "bg-success/10 text-success")}>
+          {none ? <Info className="h-7 w-7" /> : <CheckCircle2 className="h-7 w-7" />}
+        </div>
+        <h2 className="mt-4 font-display text-xl font-bold text-foreground">{output.title}</h2>
         {output.detail && <div className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">{output.detail}</div>}
       </div>
 
@@ -80,13 +88,16 @@ const ResultPanel = ({ output, onReset, onBack }: Props) => {
       )}
 
       {files.length === 1 && (
-        <div className="mt-6 flex flex-col items-center gap-2">
-          <Button asChild variant="hero" size="lg">
+        <div className="mt-6 flex flex-col items-center gap-4">
+          <div className="flex w-full max-w-md items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left">
+            <span className="min-w-0 truncate text-sm font-semibold text-foreground" data-testid="result-name">{files[0].name}</span>
+            <span className="shrink-0 text-sm tabular-nums text-muted-foreground" data-testid="result-size">{formatBytes(files[0].blob.size)}</span>
+          </div>
+          <Button asChild variant="hero" size="lg" className="w-full max-w-md">
             <a href={urls[0]} download={files[0].name}>
-              <Download className="h-4 w-4" /> Download {files[0].name.split(".").pop()?.toUpperCase()}
+              <Download className="h-4 w-4" /> Download File
             </a>
           </Button>
-          <p className="max-w-full truncate text-xs text-muted-foreground">{files[0].name} · {formatBytes(files[0].blob.size)}</p>
         </div>
       )}
 
@@ -126,10 +137,31 @@ const ResultPanel = ({ output, onReset, onBack }: Props) => {
         </>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <Button variant="outline" onClick={onReset}>Process Another File</Button>
         <Button variant="ghost" onClick={onBack}>Change options</Button>
-        <Button variant="outline" onClick={onReset}>Start over</Button>
       </div>
+    </div>
+
+      {related.length > 0 && (
+        <section aria-label="Related tools">
+          <h3 className="mb-3 text-sm font-bold text-foreground">Related tools</h3>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {related.map((t) => {
+              const Icon = t.icon;
+              return (
+                <li key={t.slug}>
+                  <Link to={`/tools/${t.slug}`} className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-smooth hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", toolColor[t.slug])}><Icon className="h-4 w-4" /></span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{t.name}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-smooth group-hover:text-foreground" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 };

@@ -2,72 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
-/* PDF Tools Design System — Yellow & White (iLovePDF-inspired)
-   All colors MUST be HSL.
-*/
+/* ToolForPDF design system — flat yellow on a cool off-white. All colours are HSL. */
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 25% 12%;
+    --background: 210 40% 98%;
+    --foreground: 221 39% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 25% 12%;
+    --card-foreground: 221 39% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 25% 12%;
+    --popover-foreground: 221 39% 11%;
 
-    /* Brand — premium yellow */
+    /* Brand yellow (#FFC107) */
     --primary: 45 100% 51%;
-    --primary-foreground: 222 25% 12%;
-    --primary-glow: 48 100% 60%;
+    --primary-foreground: 221 39% 11%;
+    --primary-glow: 45 100% 51%;
     --primary-deep: 42 100% 45%;
 
-    --secondary: 220 20% 97%;
-    --secondary-foreground: 222 30% 12%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 221 39% 11%;
 
-    --muted: 220 16% 96%;
-    --muted-foreground: 220 9% 42%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
 
-    --accent: 48 100% 94%;
-    --accent-foreground: 42 100% 30%;
+    --accent: 48 100% 93%;
+    --accent-foreground: 32 81% 25%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 71% 45%;
+    --success: 142 76% 36%;
     --success-foreground: 0 0% 100%;
 
-    --border: 220 16% 91%;
-    --input: 220 16% 91%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
     --ring: 45 100% 51%;
 
     --radius: 1rem;
 
-    /* Tool category accents */
-    --tool-organize: 217 91% 56%;
-    --tool-optimize: 158 75% 42%;
-    --tool-convert-to: 25 95% 55%;
-    --tool-convert-from: 271 81% 60%;
-    --tool-edit: 340 82% 55%;
-    --tool-security: 199 89% 45%;
+    /* One colour per tool category */
+    --tool-organize: 217 91% 55%;
+    --tool-optimize: 160 84% 33%;
+    --tool-convert-to: 24 95% 48%;
+    --tool-convert-from: 271 81% 56%;
+    --tool-edit: 340 82% 50%;
+    --tool-security: 189 94% 33%;
 
-    /* Gradients */
-    --gradient-hero: linear-gradient(180deg, hsl(48 100% 96%) 0%, hsl(0 0% 100%) 70%);
-    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary)) 100%);
-    --gradient-radial: radial-gradient(ellipse 60% 50% at 50% 0%, hsl(48 100% 85% / 0.45), transparent 70%);
-    --gradient-mesh: radial-gradient(at 20% 10%, hsl(48 100% 90% / 0.6) 0px, transparent 50%), radial-gradient(at 80% 0%, hsl(45 100% 92% / 0.5) 0px, transparent 50%), radial-gradient(at 50% 50%, hsl(0 0% 100%) 0px, transparent 50%);
+    --shadow-card: 0 1px 2px hsl(221 39% 11% / 0.04), 0 1px 3px hsl(221 39% 11% / 0.05);
+    --shadow-card-hover: 0 10px 24px -10px hsl(221 39% 11% / 0.16), 0 2px 6px hsl(221 39% 11% / 0.05);
 
-    /* Shadows — premium, layered */
-    --shadow-sm: 0 1px 2px hsl(220 30% 15% / 0.04);
-    --shadow-card: 0 1px 2px hsl(220 30% 15% / 0.04), 0 4px 12px -2px hsl(220 30% 15% / 0.06);
-    --shadow-card-hover: 0 12px 32px -8px hsl(45 80% 40% / 0.18), 0 4px 12px -2px hsl(220 30% 15% / 0.08);
-    --shadow-glow: 0 10px 40px -10px hsl(var(--primary) / 0.45);
-    --shadow-elegant: 0 20px 60px -20px hsl(220 30% 15% / 0.12);
-
-    /* Transitions */
-    --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-bounce: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    --transition-smooth: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -80,36 +66,39 @@
   }
 
   .dark {
-    --background: 222 25% 8%;
-    --foreground: 0 0% 98%;
-    --card: 222 25% 10%;
-    --card-foreground: 0 0% 98%;
-    --popover: 222 25% 10%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 45 100% 55%;
-    --primary-foreground: 222 25% 12%;
-    --secondary: 222 20% 16%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 222 20% 16%;
-    --muted-foreground: 220 10% 65%;
-    --accent: 222 20% 16%;
-    --accent-foreground: 45 100% 60%;
-    --destructive: 0 62% 40%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 222 20% 18%;
-    --input: 222 20% 18%;
-    --ring: 45 100% 55%;
-    --primary-glow: 48 100% 62%;
+    --background: 222 47% 7%;
+    --foreground: 210 40% 98%;
+    --card: 222 40% 10%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 40% 10%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 45 100% 51%;
+    --primary-foreground: 221 39% 11%;
+    --primary-glow: 45 100% 51%;
     --primary-deep: 45 100% 58%;
-    --success: 142 60% 50%;
-    --gradient-hero: linear-gradient(180deg, hsl(45 60% 12%) 0%, hsl(222 25% 8%) 70%);
-    --gradient-radial: radial-gradient(ellipse 60% 50% at 50% 0%, hsl(45 100% 50% / 0.12), transparent 70%);
-    --gradient-mesh: radial-gradient(at 20% 10%, hsl(45 100% 50% / 0.08) 0px, transparent 50%), radial-gradient(at 80% 0%, hsl(45 100% 50% / 0.06) 0px, transparent 50%);
-    --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);
-    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.3), 0 4px 12px -2px hsl(0 0% 0% / 0.35);
-    --shadow-card-hover: 0 12px 32px -8px hsl(0 0% 0% / 0.55), 0 0 0 1px hsl(45 100% 55% / 0.15);
-    --shadow-glow: 0 10px 40px -12px hsl(var(--primary) / 0.35);
-    --shadow-elegant: 0 20px 60px -20px hsl(0 0% 0% / 0.6);
+    --secondary: 217 33% 15%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 15%;
+    --muted-foreground: 215 20% 68%;
+    --accent: 45 55% 15%;
+    --accent-foreground: 45 100% 72%;
+    --destructive: 0 72% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 64% 48%;
+    --success-foreground: 222 47% 7%;
+    --border: 217 28% 19%;
+    --input: 217 28% 22%;
+    --ring: 45 100% 51%;
+
+    --tool-organize: 213 94% 68%;
+    --tool-optimize: 158 64% 52%;
+    --tool-convert-to: 27 96% 61%;
+    --tool-convert-from: 270 95% 75%;
+    --tool-edit: 340 90% 68%;
+    --tool-security: 188 86% 53%;
+
+    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.3);
+    --shadow-card-hover: 0 10px 24px -10px hsl(0 0% 0% / 0.6);
   }
 }
 
@@ -119,12 +108,16 @@
   }
 
   body {
-    @apply bg-background text-foreground;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
   }
 
   html {
     scroll-behavior: smooth;
+    overflow-x: hidden;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -134,37 +127,18 @@
 }
 
 @layer utilities {
-  .bg-gradient-hero {
-    background-image: var(--gradient-hero);
-  }
-  .bg-gradient-primary {
-    background-image: var(--gradient-primary);
-  }
-  .bg-gradient-radial {
-    background-image: var(--gradient-radial);
-  }
-  .bg-gradient-mesh {
-    background-image: var(--gradient-mesh);
-  }
   .shadow-card {
     box-shadow: var(--shadow-card);
   }
-  .shadow-card-hover {
+  .shadow-card-hover,
+  .shadow-elegant {
     box-shadow: var(--shadow-card-hover);
   }
   .shadow-glow {
-    box-shadow: var(--shadow-glow);
+    box-shadow: var(--shadow-card);
   }
-  .shadow-elegant {
-    box-shadow: var(--shadow-elegant);
-  }
-  .transition-smooth {
-    transition: var(--transition-smooth);
-  }
+  .transition-smooth,
   .transition-bounce {
-    transition: var(--transition-bounce);
-  }
-  .story-link {
-    @apply relative inline-block after:content-[''] after:absolute after:w-full after:scale-x-0 after:h-0.5 after:bottom-0 after:left-0 after:bg-primary after:origin-bottom-right after:transition-transform after:duration-300 hover:after:scale-x-100 hover:after:origin-bottom-left;
+    transition: var(--transition-smooth);
   }
 }
