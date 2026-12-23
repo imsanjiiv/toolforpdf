@@ -1,4 +1,4 @@
-import { Heart, Instagram, Linkedin, Youtube, Mail, Globe } from "lucide-react";
+import { Heart, Instagram, Linkedin, Youtube, Github, Mail, Globe } from "lucide-react";
 import { Link } from "react-router-dom";
 import { tools, categoryLabel, ToolCategory } from "@/lib/tools";
 import appIcon from "@/assets/app-icon.png";
@@ -11,10 +11,11 @@ const XIcon = ({ className }: { className?: string }) => (
 
 const socials = [
   { Icon: Globe, href: "https://imsanjiiv.github.io/", label: "Website" },
-  { Icon: Instagram, href: "https://www.instagram.com/isanjiiv", label: "Instagram" },
-  { Icon: Linkedin, href: "https://www.linkedin.com/in/isanjiiv", label: "LinkedIn" },
-  { Icon: Youtube, href: "https://m.youtube.com/@isanjiiv", label: "YouTube" },
-  { Icon: XIcon, href: "https://x.com/isanjiiv", label: "X" },
+  { Icon: Instagram, href: "https://www.instagram.com/imsanjiiv", label: "Instagram" },
+  { Icon: Linkedin, href: "https://www.linkedin.com/in/imsanjiiv", label: "LinkedIn" },
+  { Icon: Youtube, href: "https://www.youtube.com/@imsanjiiv", label: "YouTube" },
+  { Icon: Github, href: "https://github.com/imsanjiiv", label: "GitHub" },
+  { Icon: XIcon, href: "https://x.com/imsanjiiv1", label: "X" },
   { Icon: Mail, href: "mailto:sanjeev753304@gmail.com", label: "Email" },
 ];
 
