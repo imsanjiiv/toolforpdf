@@ -1,0 +1,20 @@
+services:
+  converter:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # The website addresses allowed to use this service, comma separated.
+      ALLOWED_ORIGINS: "https://toolforpdf.lovable.app"
+      MAX_UPLOAD_MB: "50"
+      CONVERT_TIMEOUT_S: "120"
+      MAX_CONCURRENT_JOBS: "2"
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /home/converter:size=64m,uid=10001
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 256
+    restart: unless-stopped

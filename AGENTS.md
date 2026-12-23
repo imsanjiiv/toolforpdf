@@ -7,3 +7,5 @@
 - Runtime files that must not be bundled (pdf.js fonts/decoders, the OCR worker and engine) are served by the `vendorAssets` plugin in `vite.config.ts`, not with `?url` imports. Why: the dev server transforms `?url` scripts and `importScripts` then fails.
 - Positions drawn onto a page go through `geometry()` in `layout.ts`. Why: content must land correctly on rotated and cropped pages.
 - A new rule about what a tool allows or computes gets a test in `src/test`. Why: outputs are only reported as working when validated.
+- Conversions a browser cannot do faithfully (LibreOffice, pdf2docx) live in the separately deployed `conversion-service/` and are reached only through `src/lib/convert/server.ts`, gated by `mayUpload()` (server configured + chosen + consent); every such tool keeps a working on-device path. Why: no upload without consent, and the site must work with no server.
+- Code that needs the DOM for layout (docx-preview, `visualPdf.ts`) stays in `src/lib/convert` on the main thread; pure text-layout helpers go in `src/lib/pdf/textLayout.ts` without pdf.js imports. Why: workers have no DOM, and tests cannot load pdf.js.

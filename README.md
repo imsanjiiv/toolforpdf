@@ -1,9 +1,9 @@
 # ToolForPDF
 
-26 PDF tools that run entirely in the browser: organise, compress, repair, convert, edit, protect and unlock.
+26 PDF tools that run in the browser: organise, compress, repair, convert, edit, protect and unlock.
 Live site: https://toolforpdf.lovable.app/
 
-Documents are processed on the visitor's device. There is no backend and nothing is uploaded.
+Documents are processed on the visitor's device. An optional, separately hosted conversion service (`conversion-service/`, LibreOffice + pdf2docx + Tesseract) gives higher-fidelity Office conversions; it is used only when configured, chosen by the visitor and consented to for that document.
 
 ## Tech stack
 
@@ -11,7 +11,8 @@ Documents are processed on the visitor's device. There is no backend and nothing
 - [qpdf](https://qpdf.sourceforge.io/) compiled to WebAssembly — page operations, AES-256 encryption, decryption, lossless optimisation, repair
 - pdf-lib — drawing on pages (watermark, numbers, crop, N-up, signature, edits)
 - pdf.js — previews, rendering to images, text extraction
-- jsPDF, html2canvas, mammoth, SheetJS, docx, PptxGenJS — Office and HTML conversions
+- docx-preview (Word layout), jsPDF, html2canvas, SheetJS, docx, PptxGenJS — Office and HTML conversions
+- `conversion-service/` — optional Docker service: LibreOffice headless (Office to PDF), pdf2docx (PDF to Word), Tesseract (OCR)
 - Tesseract.js — optional text recognition (OCR) for scanned pages
 
 ## Getting started
@@ -50,7 +51,8 @@ src/
     render.ts         pdf.js: open, render, extract text
     accept.ts         File validation by signature
     files.ts, pages.ts, errors.ts
-  lib/convert/        HTML → PDF pipeline, PDF → Office helpers, OCR
+  lib/convert/        Word layout → PDF (docxPdf, visualPdf), HTML → PDF, PDF → Word (pdfDocx), PDF → grid, OCR,
+                      and server.ts, the client of the optional conversion service
   components/tool/    Shared tool screen: file list, progress, cancel, retry, result and downloads
   hooks/use-job.ts    One job at a time with progress, cancellation and retry
   pages/tools/        One small component per tool (options + what to run)
@@ -74,13 +76,13 @@ Tools are lazy-loaded, so a new tool adds nothing to the first page load.
 - Download links use object URLs that are revoked when the result is dismissed.
 - `vite.config.ts` contains a small `vendorAssets` plugin that serves pdf.js fonts/decoders (`/pdfjs`) and the OCR engine (`/ocr`) from `node_modules` and copies them into `dist/` on build.
 
-The one network request made on behalf of a document feature: the first use of OCR downloads the English language model (about 4 MB) from the jsDelivr CDN. The document itself is not sent.
+Network requests made on behalf of a document feature: the first use of on-device OCR downloads the English language model (about 4 MB) from the jsDelivr CDN (the document is not sent); and, only when `VITE_CONVERSION_API_URL` is set and the visitor selects the conversion server and ticks the consent box, that one document is posted to the conversion service. `mayUpload()` in `src/lib/convert/server.ts` is the single gate for uploads.
 
 ## Deployment
 
 The build output is a static site (`dist/`), so any static host works.
 
-**Vercel** — `vercel.json` is included: it sets the build command, the output directory, long-lived caching for hashed assets and the single-page-app rewrite. Import the repository in Vercel and deploy; no environment variables are needed.
+**Vercel** — `vercel.json` is included: it sets the build command, the output directory, long-lived caching for hashed assets and the single-page-app rewrite. Import the repository in Vercel and deploy; no environment variables are needed. To connect the optional conversion service, set `VITE_CONVERSION_API_URL` (see [conversion-service/README.md](conversion-service/README.md)).
 
 **Other hosts** (Netlify, Cloudflare Pages, GitHub Pages, nginx) — run `bun run build`, publish `dist/`, and route unknown paths to `/index.html`. `.wasm` files must be served with `Content-Type: application/wasm`.
 
@@ -88,7 +90,7 @@ The build output is a static site (`dist/`), so any static host works.
 
 ## Testing
 
-`bun run test` runs 40 automated tests against the real qpdf engine: page order/size/rotation, encryption and decryption (verified with an independent reader), compression rules, repair of damaged files, drawing on rotated pages, file-signature checks, page-range parsing and HTML sanitising.
+`bun run test` runs 57 automated tests against the real qpdf engine: page order/size/rotation, encryption and decryption (verified with an independent reader), compression rules, repair of damaged files, drawing on rotated pages, file-signature checks, page-range parsing and HTML sanitising.
 
 The tool-by-tool results of the last full browser run are in [docs/TESTING.md](docs/TESTING.md), together with known limitations.
 

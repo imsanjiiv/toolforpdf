@@ -38,7 +38,7 @@ export function sanitizeHtml(html: string): string {
   return styles + doc.body.innerHTML;
 }
 
-export interface Stage { doc: Document; body: HTMLElement; dispose(): void }
+export interface Stage { doc: Document; body: HTMLElement; frame: HTMLIFrameElement; dispose(): void }
 
 const BASE_CSS = `
   html,body{margin:0;padding:0;background:#fff;color:#111}
@@ -51,7 +51,7 @@ const BASE_CSS = `
  * Lays the HTML out in a hidden, script-less frame so its styles cannot touch the app and it cannot run code.
  * The caller must call dispose().
  */
-export async function createStage(html: string, widthPx: number, extraCss = ""): Promise<Stage> {
+export async function createStage(html: string, widthPx: number, extraCss = "", baseCss = BASE_CSS): Promise<Stage> {
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-same-origin");
   frame.setAttribute("aria-hidden", "true");
@@ -59,14 +59,14 @@ export async function createStage(html: string, widthPx: number, extraCss = ""):
   document.body.appendChild(frame);
   const doc = frame.contentDocument!;
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style data-base>${BASE_CSS}${extraCss}</style></head><body>${sanitizeHtml(html)}</body></html>`);
+  doc.write(`<!doctype html><html><head><meta charset="utf-8"><style data-base>${baseCss}${extraCss}</style></head><body>${sanitizeHtml(html)}</body></html>`);
   doc.close();
   // Wait for images so the layout is final before anything is measured.
   await Promise.all(
     [...doc.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = () => r(null); }))),
   );
   frame.style.height = `${Math.max(1000, doc.documentElement.scrollHeight)}px`;
-  return { doc, body: doc.body, dispose: () => frame.remove() };
+  return { doc, body: doc.body, frame, dispose: () => frame.remove() };
 }
 
 // The text path lays the content out inside the app's own document, so its rules are scoped to

@@ -1,4 +1,7 @@
+import { useState } from "react";
+import EngineChoice from "@/components/tool/EngineChoice";
 import ToolShell from "@/components/tool/ToolShell";
+import { convertOnServer, Engine, hasServer, mayUpload } from "@/lib/convert/server";
 import { checkAborted } from "@/hooks/use-job";
 import { addElementAsImages, createStage, isWinAnsi } from "@/lib/convert/htmlPdf";
 import { ACCEPT } from "@/lib/pdf/accept";
@@ -33,14 +36,26 @@ function readSlide(xml: string): Para[] {
   return out;
 }
 
-const PowerPointToPdf = () => (
+const PowerPointToPdf = () => {
+  const [engine, setEngine] = useState<Engine>("device");
+  const [consent, setConsent] = useState(false);
+  return (
   <ToolShell
+    canRun={!(hasServer() && engine === "server" && !consent)}
     accept={ACCEPT.pptx}
     dropLabel="Select a PowerPoint file (.pptx)"
     dropHint="The text of every slide is written to a PDF page of the same shape."
     actionLabel="Convert to PDF"
     notice="Only the text of the slides is converted, titles and bullet points, in order. Pictures, backgrounds, charts, animations and the original positioning are not reproduced. For a PDF that looks exactly like your slides, use PowerPoint's own “Save as PDF”. The old .ppt format is not supported."
     run={async ([input], ctx) => {
+      if (mayUpload(engine, consent)) {
+        const res = await convertOnServer("/convert/office-to-pdf", input.file, ctx, "pdf");
+        return {
+          files: [{ name: `${stem(input.file)}.pdf`, blob: res.blob }],
+          title: res.pages ? `PDF ready, ${plural(res.pages, "slide")}` : "PDF ready",
+          detail: "Converted on the conversion server with LibreOffice, with pictures, backgrounds, shapes and positions. Your upload has been deleted from the server.",
+        };
+      }
       ctx.progress(null, "Reading the presentation");
       const { default: JSZip } = await import("jszip");
       const { jsPDF } = await import("jspdf");
@@ -110,7 +125,16 @@ const PowerPointToPdf = () => (
         detail: latin ? "Slide text only; pictures and layout are not included." : "Slide text only, saved as page images because of non-Latin characters.",
       };
     }}
-  />
-);
+  >
+    {hasServer() ? () => (
+      <EngineChoice
+        engine={engine} onEngine={setEngine} consent={consent} onConsent={setConsent}
+        deviceText="Writes only the text of each slide, without pictures or layout."
+        serverText="Converted with LibreOffice, keeping pictures, backgrounds, shapes and positions."
+      />
+    ) : undefined}
+  </ToolShell>
+  );
+};
 
 export default PowerPointToPdf;

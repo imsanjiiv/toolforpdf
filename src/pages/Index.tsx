@@ -1,3 +1,4 @@
+import { hasServer } from "@/lib/convert/server";
 import { useEffect } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { Check, Gift, MonitorSmartphone, Search, ShieldCheck, UserX, X } from "lucide-react";
@@ -26,7 +27,7 @@ const features = [
   {
     icon: ShieldCheck,
     title: "Privacy First",
-    desc: "Your documents are processed on your own device. They are not uploaded to a server.",
+    desc: hasServer() ? "Your documents are processed on your own device. Nothing is uploaded unless you choose the optional conversion server and agree to it." : "Your documents are processed on your own device. They are not uploaded to a server.",
     tint: "bg-tool-organize/10 text-tool-organize",
   },
   {
@@ -60,7 +61,7 @@ const faqs = [
   },
   {
     q: "Are my PDF files safe and private?",
-    a: "Your files are processed inside your browser, on your own device, and are not uploaded to a server. The only things downloaded are program code and, the first time you use text recognition, its language model.",
+    a: hasServer() ? "Your files are processed inside your browser, on your own device. A document is uploaded only if you choose the optional conversion server for a Word, Excel, PowerPoint or PDF to Word conversion and tick the box agreeing to it; it is deleted from the server straight after conversion." : "Your files are processed inside your browser, on your own device, and are not uploaded to a server. The only things downloaded are program code and, the first time you use text recognition, its language model.",
   },
   {
     q: "Can I use ToolForPDF on mobile devices?",

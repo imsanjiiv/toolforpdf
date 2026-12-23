@@ -42,7 +42,7 @@ export const tools: Tool[] = [
 
   // Convert TO PDF
   { slug: "jpg-to-pdf", name: "JPG to PDF", description: "Turn JPG and PNG images into a PDF.", icon: ImageIcon, category: "convert-to", available: true },
-  { slug: "word-to-pdf", name: "Word to PDF", description: "Convert DOCX documents to PDF.", icon: FileText, category: "convert-to", available: true },
+  { slug: "word-to-pdf", name: "Word to PDF", description: "Convert DOCX documents to PDF, keeping their design.", icon: FileText, category: "convert-to", available: true },
   { slug: "powerpoint-to-pdf", name: "PowerPoint to PDF", description: "Export the text of PPTX slides to PDF.", icon: Presentation, category: "convert-to", available: true },
   { slug: "excel-to-pdf", name: "Excel to PDF", description: "Turn XLSX, XLS or CSV sheets into PDF tables.", icon: FileSpreadsheet, category: "convert-to", available: true },
   { slug: "html-to-pdf", name: "HTML to PDF", description: "Lay out HTML markup on PDF pages.", icon: Code2, category: "convert-to", available: true },
@@ -50,7 +50,7 @@ export const tools: Tool[] = [
   // Convert FROM PDF
   { slug: "pdf-to-jpg", name: "PDF to JPG", description: "Save every page as a JPG image.", icon: FileImage, category: "convert-from", available: true },
   { slug: "pdf-to-png", name: "PDF to PNG", description: "Save every page as a lossless PNG image.", icon: Images, category: "convert-from", available: true },
-  { slug: "pdf-to-word", name: "PDF to Word", description: "Turn PDF text into an editable DOCX, with OCR for scans.", icon: FileDown, category: "convert-from", available: true },
+  { slug: "pdf-to-word", name: "PDF to Word", description: "Rebuild a PDF as an editable DOCX or keep its exact look, with OCR for scans.", icon: FileDown, category: "convert-from", available: true },
   { slug: "pdf-to-powerpoint", name: "PDF to PowerPoint", description: "Turn every page into a slide.", icon: FileUp, category: "convert-from", available: true },
   { slug: "pdf-to-excel", name: "PDF to Excel", description: "Place the text of each page into worksheet cells.", icon: FileSpreadsheet, category: "convert-from", available: true },
 

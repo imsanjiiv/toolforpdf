@@ -1,4 +1,7 @@
+import { useState } from "react";
+import EngineChoice from "@/components/tool/EngineChoice";
 import ToolShell from "@/components/tool/ToolShell";
+import { convertOnServer, Engine, hasServer, mayUpload } from "@/lib/convert/server";
 import { checkAborted, RunContext } from "@/hooks/use-job";
 import { A4_LANDSCAPE, addElementAsImages, createStage, isWinAnsi } from "@/lib/convert/htmlPdf";
 import { ACCEPT } from "@/lib/pdf/accept";
@@ -65,14 +68,26 @@ function drawSheet(pdf: any, name: string, rows: string[][], first: boolean, ctx
   });
 }
 
-const ExcelToPdf = () => (
+const ExcelToPdf = () => {
+  const [engine, setEngine] = useState<Engine>("device");
+  const [consent, setConsent] = useState(false);
+  return (
   <ToolShell
+    canRun={!(hasServer() && engine === "server" && !consent)}
     accept={ACCEPT.sheet}
     dropLabel="Select a spreadsheet (.xlsx, .xls, .csv)"
     dropHint="Every worksheet is written as a table on landscape A4 pages."
     actionLabel="Convert to PDF"
     notice="Cell values are converted as they are displayed, in a plain table. Colours, fonts, merged cells, charts and images are not reproduced. Sheets too wide for one page continue on further pages. Sheets with non-Latin text are saved as page images."
     run={async ([input], ctx) => {
+      if (mayUpload(engine, consent)) {
+        const res = await convertOnServer("/convert/office-to-pdf", input.file, ctx, "pdf");
+        return {
+          files: [{ name: `${stem(input.file)}.pdf`, blob: res.blob }],
+          title: res.pages ? `PDF ready, ${plural(res.pages, "page")}` : "PDF ready",
+          detail: "Converted on the conversion server with LibreOffice, keeping cell colours, fonts, borders and merged cells. Your upload has been deleted from the server.",
+        };
+      }
       ctx.progress(null, "Reading the workbook");
       const XLSX = await import("xlsx");
       const { jsPDF } = await import("jspdf");
@@ -112,7 +127,16 @@ const ExcelToPdf = () => (
         detail: `${plural(sheets.length, "worksheet")} converted${images ? `; ${images} saved as images because of non-Latin text` : ""}.`,
       };
     }}
-  />
-);
+  >
+    {hasServer() ? () => (
+      <EngineChoice
+        engine={engine} onEngine={setEngine} consent={consent} onConsent={setConsent}
+        deviceText="Writes the cell values as plain tables, without colours or fonts."
+        serverText="Converted with LibreOffice, keeping colours, fonts, borders, merged cells and charts."
+      />
+    ) : undefined}
+  </ToolShell>
+  );
+};
 
 export default ExcelToPdf;

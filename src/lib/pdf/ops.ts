@@ -190,9 +190,9 @@ export const ops = {
 
   /**
    * lossless: restructures and recompresses streams — nothing visible changes.
-   * balanced / strong: additionally downsamples and re-encodes embedded photos. Text stays text.
+   * light / balanced / strong: additionally downsamples and re-encodes embedded photos. Text stays text.
    */
-  async compress(p: { file: Uint8Array; mode: "lossless" | "balanced" | "strong" }, ctx: OpContext): Promise<OpResult> {
+  async compress(p: { file: Uint8Array; mode: "lossless" | "light" | "balanced" | "strong" }, ctx: OpContext): Promise<OpResult> {
     const q = await ctx.qpdf();
     openPlain(q, p.file);
     const before = p.file.length;
@@ -293,16 +293,33 @@ export function withRebuiltTrailer(bytes: Uint8Array): Uint8Array | null {
   let best = -1;
   for (const [num, o] of objects) if (o.offset <= cat && o.offset > best) { best = o.offset; root = num; }
   if (root === null) return null;
-  const start = bytes.length + 1;
+  // A file cut off in the middle of its last object. A stream is closed at the point where the file
+  // ends, with its length corrected, so the part that survived is kept; anything else is dropped.
+  const lastOffset = Math.max(...[...objects.values()].map((o) => o.offset));
+  const rest = text.slice(lastOffset);
+  const ascii = (t: string) => Uint8Array.from(t, (c) => c.charCodeAt(0));
+  let parts: Uint8Array[] = [bytes];
+  if (!/\bendobj\b/.test(rest)) {
+    const m = rest.match(/^(\d+[ \t]+\d+[ \t]+obj\s*<<[\s\S]*?>>\s*stream\r?\n)/);
+    // eslint-disable-next-line no-control-regex
+    if (m && /^[\x00-\x7f]*$/.test(m[1]) && /\/Length\s+\d+(?!\s+\d+\s+R)/.test(m[1]) && !/\bendstream\b/.test(rest)) {
+      const data = bytes.subarray(lastOffset + m[1].length);
+      parts = [bytes.subarray(0, lastOffset), ascii(m[1].replace(/\/Length\s+\d+/, `/Length ${data.length}`)), data, ascii("\nendstream\nendobj\n")];
+    } else {
+      for (const [num, o] of objects) if (o.offset === lastOffset && num !== root) objects.delete(num);
+      parts = [bytes.subarray(0, lastOffset)];
+    }
+  }
+  const start = parts.reduce((n, p) => n + p.length, 0) + 1;
   let xref = "\nxref\n0 1\n0000000000 65535 f \n";
   for (const [num, o] of [...objects].sort((a, b) => a[0] - b[0])) {
     xref += `${num} 1\n${String(o.offset).padStart(10, "0")} ${String(o.gen).padStart(5, "0")} n \n`;
   }
   const size = Math.max(...objects.keys()) + 1;
   xref += `trailer\n<< /Size ${size} /Root ${root} ${objects.get(root)!.gen} R >>\nstartxref\n${start}\n%%EOF\n`;
-  const tail = Uint8Array.from(xref, (c) => c.charCodeAt(0));
-  const out = new Uint8Array(bytes.length + tail.length);
-  out.set(bytes);
-  out.set(tail, bytes.length);
+  parts.push(ascii(xref));
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }

@@ -137,3 +137,23 @@ describe("repair", () => {
     await expect(ops.repair({ file: junk }, testContext())).rejects.toMatchObject({ code: "damaged" });
   });
 });
+
+describe("repair of a file cut off inside a page", () => {
+  it("keeps every page when the file ends in the middle of the last page's content", async () => {
+    const stream = (text: string) => { const body = `BT /F1 24 Tf 50 700 Td (${text}) Tj ET`; return `<< /Length ${body.length} >>\nstream\n${body}\nendstream`; };
+    const objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 6 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      stream("First page"),
+      stream("Second page"),
+    ];
+    const whole = "%PDF-1.4\n" + objects.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj\n`).join("");
+    const cut = whole.slice(0, whole.lastIndexOf("endstream") - 12); // ends inside the last stream, no trailer at all
+    const { files, info } = await ops.repair({ file: Uint8Array.from(cut, (c) => c.charCodeAt(0)) }, testContext());
+    expect(info?.pages).toBe(2);
+    expect((await pdfText(files[0]))[0]).toBe("First page");
+  });
+});

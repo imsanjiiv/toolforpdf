@@ -4,6 +4,7 @@ import { ChevronRight, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
+import { hasServer } from "@/lib/convert/server";
 import { categoryLabel, getTool } from "@/lib/tools";
 import ToolIcon from "@/components/ToolIcon";
 
@@ -62,7 +63,9 @@ const ToolLayout = ({ children }: Props) => {
           <div className="mx-auto max-w-3xl">{children}</div>
           <p className="mx-auto mt-8 flex max-w-3xl items-center justify-center gap-2 text-center text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
-            Files are processed locally in your browser. Nothing is uploaded.
+            {hasServer() && ["word-to-pdf", "excel-to-pdf", "powerpoint-to-pdf", "pdf-to-word"].includes(slug)
+              ? "Files are processed in your browser. A file is uploaded only if you choose the conversion server and agree."
+              : "Files are processed locally in your browser. Nothing is uploaded."}
           </p>
         </section>
       </main>

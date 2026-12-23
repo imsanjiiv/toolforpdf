@@ -4,7 +4,8 @@
 import { decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef } from "pdf-lib";
 
 export interface ImagePreset { maxSide: number; quality: number }
-export const IMAGE_PRESETS: Record<"balanced" | "strong", ImagePreset> = {
+export const IMAGE_PRESETS: Record<"light" | "balanced" | "strong", ImagePreset> = {
+  light: { maxSide: 2600, quality: 0.86 },
   balanced: { maxSide: 1800, quality: 0.72 },
   strong: { maxSide: 1200, quality: 0.5 },
 };
