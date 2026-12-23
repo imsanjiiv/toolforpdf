@@ -1,80 +1,36 @@
-import { useState } from "react";
-import { PDFDocument } from "pdf-lib";
-import { Download, Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "@/hooks/use-toast";
+import { useEffect, useState } from "react";
+import ToolShell, { ToolInput } from "@/components/tool/ToolShell";
+import PageSelector from "@/components/tool/PageSelector";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { runPdfJob } from "@/lib/pdf/client";
+import { PdfError } from "@/lib/pdf/errors";
+import { bytesOf, jobOpts, pdfOut, plural, stem } from "@/lib/pdf/tool-helpers";
 
-const parseRanges = (s: string, max: number): Set<number> => {
-  const out = new Set<number>();
-  s.split(",").map((p) => p.trim()).filter(Boolean).forEach((p) => {
-    const m = p.match(/^(\d+)\s*-\s*(\d+)$/);
-    if (m) { const a = Math.max(1, +m[1]); const b = Math.min(max, +m[2]); for (let i = a; i <= b; i++) out.add(i); }
-    else if (/^\d+$/.test(p)) { const n = +p; if (n >= 1 && n <= max) out.add(n); }
-  });
-  return out;
+const Options = ({ input, selected, setSelected }: { input: ToolInput; selected: number[]; setSelected: (p: number[]) => void }) => {
+  useEffect(() => setSelected([]), [input.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <PageSelector file={input.file} count={input.pages ?? 0} selected={selected} onChange={setSelected} label="Pages to remove" destructive />;
 };
 
 const RemovePages = () => {
-  const [file, setFile] = useState<File | null>(null);
-  const [count, setCount] = useState(0);
-  const [ranges, setRanges] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const onFile = async (files: File[]) => {
-    const f = files[0]; if (!f) return;
-    setFile(f);
-    const pdf = await PDFDocument.load(new Uint8Array(await f.arrayBuffer()));
-    setCount(pdf.getPageCount());
-  };
-
-  const run = async () => {
-    if (!file) return;
-    const remove = parseRanges(ranges, count);
-    if (!remove.size) { toast({ title: "Specify pages to remove", variant: "destructive" }); return; }
-    if (remove.size >= count) { toast({ title: "Cannot remove all pages", variant: "destructive" }); return; }
-    setBusy(true);
-    try {
-      const src = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()));
-      const out = await PDFDocument.create();
-      const keep: number[] = [];
-      for (let i = 1; i <= count; i++) if (!remove.has(i)) keep.push(i - 1);
-      const copied = await out.copyPages(src, keep);
-      copied.forEach((p) => out.addPage(p));
-      const data = await out.save();
-      const url = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url; a.download = file.name.replace(/\.pdf$/i, "") + "-trimmed.pdf"; a.click();
-      URL.revokeObjectURL(url);
-      toast({ title: "Done", description: `${remove.size} page(s) removed.` });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Failed", variant: "destructive" });
-    } finally { setBusy(false); }
-  };
-
+  const [selected, setSelected] = useState<number[]>([]);
   return (
-    <div className="space-y-6">
-      {!file && <FileDropzone onFiles={onFile} accept={{ "application/pdf": [".pdf"] }} multiple={false} label="Select a PDF" />}
-      {file && (
-        <div className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-card">
-          <p className="text-sm text-muted-foreground">{file.name} — {count} pages</p>
-          <div>
-            <Label>Pages to remove</Label>
-            <Input value={ranges} onChange={(e) => setRanges(e.target.value)} className="mt-1.5" placeholder="e.g. 2, 5-7" />
-          </div>
-          <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => setFile(null)} disabled={busy}>Choose another</Button>
-            <Button variant="hero" size="lg" onClick={run} disabled={busy}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              {busy ? "Working..." : "Remove pages"}
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+    <ToolShell
+      accept={ACCEPT.pdf}
+      dropLabel="Select a PDF to remove pages from"
+      dropHint="Pick the pages you do not need."
+      actionLabel="Remove pages"
+      canRun={selected.length > 0}
+      run={async ([input], ctx) => {
+        const total = input.pages ?? 0;
+        const drop = new Set(selected);
+        const keep = Array.from({ length: total }, (_, i) => i + 1).filter((n) => !drop.has(n));
+        if (!keep.length) throw new PdfError("invalid-input", "You cannot remove every page. Leave at least one.");
+        const res = await runPdfJob("pick", { file: await bytesOf(input.file), groups: [keep] }, jobOpts(ctx));
+        return { files: [pdfOut(res.files[0], `${stem(input.file)}-trimmed.pdf`)], title: `${plural(drop.size, "page")} removed`, detail: `${plural(keep.length, "page")} left.` };
+      }}
+    >
+      {([input]) => <Options input={input} selected={selected} setSelected={setSelected} />}
+    </ToolShell>
   );
 };
 

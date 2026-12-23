@@ -1,72 +1,43 @@
-import { useState } from "react";
-import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import PptxGenJS from "pptxgenjs";
-import { Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { toast } from "@/hooks/use-toast";
+import ToolShell from "@/components/tool/ToolShell";
+import { eachPage } from "@/lib/convert/fromPdf";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { releaseCanvas, renderPage } from "@/lib/pdf/render";
+import { plural, stem } from "@/lib/pdf/tool-helpers";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
-
-const PdfToPowerPoint = () => {
-  const [busy, setBusy] = useState(false);
-
-  const handleFiles = async (files: File[]) => {
-    const f = files[0];
-    if (!f) return;
-    setBusy(true);
-    try {
-      const data = new Uint8Array(await f.arrayBuffer());
-      const pdf = await pdfjsLib.getDocument({ data }).promise;
+const PdfToPowerPoint = () => (
+  <ToolShell
+    accept={ACCEPT.pdf}
+    dropLabel="Select a PDF to convert to PowerPoint"
+    dropHint="Every page becomes one slide."
+    actionLabel="Convert to PowerPoint"
+    notice="Each slide is a picture of the page, so the deck looks exactly like the PDF — but the text on the slides cannot be edited in PowerPoint. A PDF does not contain the information needed to rebuild editable slides reliably."
+    run={async ([input], ctx) => {
+      const { default: PptxGenJS } = await import("pptxgenjs");
       const pptx = new PptxGenJS();
-      pptx.layout = "LAYOUT_WIDE";
-
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 2 });
-        const canvas = document.createElement("canvas");
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext("2d")!;
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-
-        const slide = pptx.addSlide();
-        // Fit image into 13.33 x 7.5 inches preserving aspect
-        const slideW = 13.33;
-        const slideH = 7.5;
-        const ar = viewport.width / viewport.height;
+      let slideW = 0, slideH = 0;
+      const pages = await eachPage(input.file, ctx, "Rendering page", async (page, i) => {
+        const base = page.getViewport({ scale: 1 });
+        if (i === 1) {
+          // Slides take the shape of the first page (PowerPoint allows at most 56 inches per side).
+          const k = Math.min(1, 56 / Math.max(base.width / 72, base.height / 72));
+          slideW = (base.width / 72) * k;
+          slideH = (base.height / 72) * k;
+          pptx.defineLayout({ name: "PDF", width: slideW, height: slideH });
+          pptx.layout = "PDF";
+        }
+        const canvas = await renderPage(page, 2);
+        const data = canvas.toDataURL("image/jpeg", 0.88);
+        releaseCanvas(canvas);
+        const ar = base.width / base.height;
         let w = slideW, h = slideW / ar;
         if (h > slideH) { h = slideH; w = slideH * ar; }
-        slide.addImage({ data: dataUrl, x: (slideW - w) / 2, y: (slideH - h) / 2, w, h });
-      }
-
-      await pptx.writeFile({ fileName: f.name.replace(/\.pdf$/i, "") + ".pptx" });
-      toast({ title: "Converted", description: "Each PDF page is now a slide." });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Conversion failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <FileDropzone
-        onFiles={handleFiles}
-        accept={{ "application/pdf": [".pdf"] }}
-        multiple={false}
-        label={busy ? "Converting..." : "Select a PDF to convert to PowerPoint"}
-        hint="Each page becomes a slide image inside a .pptx deck."
-      />
-      {busy && (
-        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Building your slides...
-        </div>
-      )}
-    </div>
-  );
-};
+        pptx.addSlide().addImage({ data, x: (slideW - w) / 2, y: (slideH - h) / 2, w, h });
+      });
+      ctx.progress(null, "Writing the presentation");
+      const blob = (await pptx.write({ outputType: "blob" })) as Blob;
+      return { files: [{ name: `${stem(input.file)}.pptx`, blob }], title: `${plural(pages, "slide")} created`, detail: "Slides are images of the pages; their text is not editable." };
+    }}
+  />
+);
 
 export default PdfToPowerPoint;

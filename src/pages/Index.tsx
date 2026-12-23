@@ -1,32 +1,14 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  ShieldCheck,
-  Zap,
-  Lock,
-  Sparkles,
-  FileUp,
-  Globe,
-  Cpu,
-  Heart,
-  Star,
-} from "lucide-react";
+import { useEffect } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { ArrowRight, Globe, Lock, MonitorSmartphone, Search, ShieldCheck, X } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ToolCard from "@/components/ToolCard";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { tools, categoryLabel, ToolCategory } from "@/lib/tools";
-
-const orderedCategories: ToolCategory[] = [
-  "organize",
-  "optimize",
-  "convert-to",
-  "convert-from",
-  "edit",
-  "security",
-];
+import { searchTools, tools, ToolCategory } from "@/lib/tools";
 
 type FilterValue = "all" | ToolCategory;
 
@@ -40,166 +22,194 @@ const filters: { value: FilterValue; label: string }[] = [
   { value: "security", label: "PDF Security" },
 ];
 
+// Only statements that are true of how the app works.
 const features = [
   {
     icon: ShieldCheck,
-    title: "Privacy First",
-    desc: "Your files are processed in your browser. Nothing is uploaded to a server.",
-    iconBg: "bg-blue-100",
-    iconColor: "text-blue-600",
-  },
-  {
-    icon: Zap,
-    title: "Lightning Fast",
-    desc: "Instant results powered by modern WebAssembly — no waiting in queues.",
-    iconBg: "bg-orange-100",
-    iconColor: "text-orange-600",
-  },
-  {
-    icon: Cpu,
-    title: "No Installation",
-    desc: "Works directly in the browser. No software, no plugins, no accounts.",
-    iconBg: "bg-purple-100",
-    iconColor: "text-purple-600",
+    title: "Files stay on your device",
+    desc: "Your documents are processed inside your browser. They are not uploaded to a server.",
+    tint: "bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300",
   },
   {
     icon: Globe,
-    title: "Works Everywhere",
-    desc: "Beautiful experience on desktop, tablet, and mobile devices.",
-    iconBg: "bg-emerald-100",
-    iconColor: "text-emerald-600",
+    title: "Nothing to install",
+    desc: "Open a tool and use it. No program to download and no account to create.",
+    tint: "bg-purple-100 text-purple-600 dark:bg-purple-500/15 dark:text-purple-300",
+  },
+  {
+    icon: MonitorSmartphone,
+    title: "Phone, tablet or computer",
+    desc: "The tools adapt to your screen. Very large files work best on a computer.",
+    tint: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
   },
   {
     icon: Lock,
-    title: "Secure by Design",
-    desc: "AES-256 encryption available for password-protecting your PDFs.",
-    iconBg: "bg-rose-100",
-    iconColor: "text-rose-600",
+    title: "Standard PDF encryption",
+    desc: "Protect PDF writes a real password-protected PDF using AES-256, readable by any PDF reader.",
+    tint: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300",
+  },
+];
+
+const faqs = [
+  {
+    q: "Are my files uploaded anywhere?",
+    a: "No. Every tool does its work inside your browser, on your own device. The only thing ever downloaded is program code — for example, text recognition fetches its language model the first time you use it. Your documents are not sent.",
   },
   {
-    icon: Heart,
-    title: "Free Forever",
-    desc: "All tools are free to use, with no hidden fees or watermarks.",
-    iconBg: "bg-pink-100",
-    iconColor: "text-pink-600",
+    q: "Is there a file size limit?",
+    a: "There is no fixed limit, but because the work happens on your device, it depends on its memory. Files of a few hundred megabytes can be slow or fail on phones; a computer handles them better.",
+  },
+  {
+    q: "How does Protect PDF secure my file?",
+    a: "It encrypts the PDF with AES-256, the strongest method in the PDF standard, and gives you an ordinary .pdf that asks for the password in any reader. A forgotten password cannot be recovered, and a short password can be guessed, so pick a long one.",
+  },
+  {
+    q: "Why does a converted file look different from the original?",
+    a: "A PDF stores where each letter sits on the page, not paragraphs, tables or slides. Converting to or from Word, Excel and PowerPoint therefore rebuilds the content rather than copying it. Each converter states what it keeps and what it leaves out.",
+  },
+  {
+    q: "Can it read scanned PDFs?",
+    a: "PDF to Word can recognise English text in scanned pages (OCR) when you switch that option on. Results depend on scan quality and should be checked. The other text converters need a PDF with real, selectable text.",
   },
 ];
 
 const Index = () => {
-  const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
-  const visibleTools =
-    activeFilter === "all" ? tools : tools.filter((t) => t.category === activeFilter);
+  const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const query = params.get("q") ?? "";
+  const category = (filters.find((f) => f.value === params.get("category"))?.value ?? "all") as FilterValue;
+  const visible = searchTools(query, category);
+
+  const update = (key: string, value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value && value !== "all") next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
 
-      {/* All tools */}
-      <section id="all-tools" className="container pt-6 pb-20 md:pt-8 md:pb-24">
-        <div className="mx-auto mb-14 max-w-2xl text-center">
-          <span className="text-xs font-semibold uppercase tracking-wider text-primary-deep">
-            All Tools
-          </span>
-          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl md:text-5xl">
-            Everything you'll ever need
-          </h2>
-          <p className="mt-4 text-muted-foreground">
-            {tools.length} powerful PDF tools — most run instantly in your browser, no upload required.
-          </p>
-        </div>
-
-        {/* Filter pills */}
-        <div className="mb-10 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-          {filters.map((f) => {
-            const isActive = activeFilter === f.value;
-            return (
-              <button
-                key={f.value}
-                onClick={() => setActiveFilter(f.value)}
-                className={cn(
-                  "rounded-full border px-5 py-2 text-sm font-semibold transition-bounce",
-                  isActive
-                    ? "border-foreground bg-foreground text-background shadow-card"
-                    : "border-border bg-card text-foreground hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary-deep hover:shadow-card",
-                )}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Unified grid */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {visibleTools.map((t) => (
-            <ToolCard key={t.slug} tool={t} />
-          ))}
-        </div>
-
-        {visibleTools.length === 0 && (
-          <p className="mt-10 text-center text-muted-foreground">No tools in this category yet.</p>
-        )}
-      </section>
-
-      {/* Why choose us */}
-      <section className="border-y border-border/60 bg-secondary/40">
-        <div className="container py-20 md:py-24">
-          <div className="mx-auto mb-14 max-w-2xl text-center">
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary-deep">
-              Why choose us
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              Trusted by thousands worldwide
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              Built with the highest standards of speed, privacy, and design.
+      <main>
+        {/* Hero */}
+        <section className="relative overflow-hidden border-b border-border/60 bg-gradient-hero">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-radial" aria-hidden />
+          <div className="container relative py-14 text-center md:py-20">
+            <h1 className="mx-auto max-w-3xl animate-fade-in-up font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl md:text-6xl">
+              Every PDF Tool. <span className="text-primary-deep">One Powerful Place.</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl animate-fade-in-up text-lg text-muted-foreground [animation-delay:80ms]">
+              Merge, split, compress, convert and edit your PDFs with ease.
             </p>
+            <div className="relative mx-auto mt-8 max-w-xl animate-fade-in-up [animation-delay:160ms]">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => update("q", e.target.value)}
+                placeholder={`Search ${tools.length} tools — try “compress” or “word”`}
+                aria-label="Search PDF tools"
+                className="h-14 rounded-2xl border-border bg-background pl-12 pr-12 text-base shadow-card [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query && (
+                <button onClick={() => update("q", "")} aria-label="Clear search" className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
+        </section>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((f) => {
-              const Icon = f.icon;
+        {/* Tools */}
+        <section id="all-tools" className="container scroll-mt-20 py-12 md:py-16">
+          <h2 className="sr-only">All tools</h2>
+          <div className="mb-8 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Filter tools by category">
+            {filters.map((f) => {
+              const active = category === f.value;
               return (
-                <div
-                  key={f.title}
-                  className="group rounded-2xl border border-border/60 bg-card p-6 shadow-card transition-bounce hover:-translate-y-1 hover:shadow-card-hover"
+                <button
+                  key={f.value}
+                  onClick={() => update("category", f.value)}
+                  aria-pressed={active}
+                  className={cn(
+                    "rounded-full border px-4 py-2 text-sm font-semibold transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-accent/50",
+                  )}
                 >
-                  <div className={cn("mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl transition-bounce group-hover:scale-110", f.iconBg, f.iconColor)}>
-                    <Icon className="h-5 w-5" strokeWidth={2.25} />
-                  </div>
-                  <h3 className="font-display text-base font-bold text-foreground">{f.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
-                </div>
+                  {f.label}
+                </button>
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* CTA */}
-      <section className="container py-20 md:py-24">
-        <div className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/5 via-background to-primary/10 px-8 py-14 text-center shadow-elegant md:px-16 md:py-20">
-          <div className="absolute inset-0 bg-gradient-radial opacity-60" />
-          <div className="relative mx-auto max-w-2xl">
-            <h2 className="font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              Ready to work smarter with PDFs?
+          <p className="mb-5 text-center text-sm text-muted-foreground" aria-live="polite">
+            {visible.length === tools.length ? `${tools.length} tools` : `${visible.length} of ${tools.length} tools`}
+          </p>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {visible.map((t) => (
+              <ToolCard key={t.slug} tool={t} />
+            ))}
+          </div>
+
+          {visible.length === 0 && (
+            <div className="mx-auto max-w-md rounded-2xl border border-dashed border-border p-10 text-center">
+              <p className="font-semibold text-foreground">No tool matches “{query}”</p>
+              <p className="mt-1 text-sm text-muted-foreground">Try a different word, or clear the search and filters.</p>
+              <Button variant="soft" className="mt-4" onClick={() => setParams({}, { replace: true })}>Show all tools</Button>
+            </div>
+          )}
+        </section>
+
+        {/* How it works */}
+        <section className="border-y border-border/60 bg-secondary/40">
+          <div className="container py-14 md:py-20">
+            <h2 className="mx-auto max-w-2xl text-center font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+              How it works
             </h2>
-            <p className="mt-4 text-muted-foreground">
-              Pick any tool and start in seconds no signup, no uploads, no limits.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button asChild variant="hero" size="lg">
-                <Link to="/tools/merge-pdf">
-                  <FileUp className="h-4 w-4" /> Select PDF File
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <a href="#all-tools">Browse all tools</a>
-              </Button>
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {features.map((f) => {
+                const Icon = f.icon;
+                return (
+                  <div key={f.title} className="rounded-2xl border border-border/60 bg-card p-6 shadow-card transition-smooth hover:-translate-y-1 hover:shadow-card-hover">
+                    <div className={cn("mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl", f.tint)}>
+                      <Icon className="h-5 w-5" strokeWidth={2.25} />
+                    </div>
+                    <h3 className="font-display text-base font-bold text-foreground">{f.title}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* FAQ */}
+        <section className="container py-14 md:py-20">
+          <h2 className="text-center font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">Questions &amp; answers</h2>
+          <Accordion type="single" collapsible className="mx-auto mt-8 max-w-3xl">
+            {faqs.map((f) => (
+              <AccordionItem key={f.q} value={f.q}>
+                <AccordionTrigger className="text-left text-base font-semibold">{f.q}</AccordionTrigger>
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">{f.a}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+          <div className="mt-10 text-center">
+            <Button asChild variant="hero" size="lg">
+              <Link to="/tools/merge-pdf">Start with Merge PDF <ArrowRight className="h-4 w-4" /></Link>
+            </Button>
+          </div>
+        </section>
+      </main>
 
       <Footer />
     </div>

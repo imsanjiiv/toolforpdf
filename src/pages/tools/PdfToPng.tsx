@@ -1,52 +1,48 @@
 import { useState } from "react";
-import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import JSZip from "jszip";
-import { saveAs } from "file-saver";
-import { Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { toast } from "@/hooks/use-toast";
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+import ToolShell from "@/components/tool/ToolShell";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { eachPage } from "@/lib/convert/fromPdf";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { canvasBlob, releaseCanvas, renderPage } from "@/lib/pdf/render";
+import { plural, stem } from "@/lib/pdf/tool-helpers";
+import type { OutputFile } from "@/components/tool/ResultPanel";
 
 const PdfToPng = () => {
-  const [busy, setBusy] = useState(false);
-
-  const handleFiles = async (files: File[]) => {
-    const f = files[0]; if (!f) return;
-    setBusy(true);
-    try {
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
-      const zip = new JSZip();
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 2 });
-        const canvas = document.createElement("canvas");
-        canvas.width = viewport.width; canvas.height = viewport.height;
-        const ctx = canvas.getContext("2d")!;
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-        const blob: Blob = await new Promise((r) => canvas.toBlob((b) => r(b!), "image/png"));
-        zip.file(`page-${String(i).padStart(3, "0")}.png`, blob);
-      }
-      const out = await zip.generateAsync({ type: "blob" });
-      saveAs(out, f.name.replace(/\.pdf$/i, "") + "-png.zip");
-      toast({ title: "Done", description: `${pdf.numPages} PNG page(s) zipped.` });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Conversion failed", variant: "destructive" });
-    } finally { setBusy(false); }
-  };
-
+  const [dpi, setDpi] = useState("150");
   return (
-    <div className="space-y-6">
-      <FileDropzone onFiles={handleFiles} accept={{ "application/pdf": [".pdf"] }} multiple={false}
-        label={busy ? "Converting..." : "Select a PDF"} hint="Each page becomes a PNG image inside a .zip." />
-      {busy && (
-        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Rendering pages...
+    <ToolShell
+      accept={ACCEPT.pdf}
+      dropLabel="Select a PDF"
+      dropHint="Every page is saved as a PNG image."
+      actionLabel="Convert to PNG"
+      notice="PNG is lossless and best for text, line art and screenshots; files are larger than JPG. Very large pages are capped at 8192 pixels on the longer side."
+      run={async ([input], ctx) => {
+        const files: OutputFile[] = [];
+        const name = stem(input.file);
+        const pad = Math.max(2, String(input.pages ?? 1).length);
+        await eachPage(input.file, ctx, "Rendering page", async (page, i) => {
+          const canvas = await renderPage(page, Number(dpi) / 72);
+          files.push({ name: `${name}-page-${String(i).padStart(pad, "0")}.png`, blob: await canvasBlob(canvas, "image/png") });
+          releaseCanvas(canvas);
+        });
+        return { files, title: `${plural(files.length, "page")} converted to PNG`, zipName: `${name}-png.zip` };
+      }}
+    >
+      {() => (
+        <div>
+          <Label htmlFor="img-dpi">Resolution</Label>
+          <Select value={dpi} onValueChange={setDpi}>
+            <SelectTrigger id="img-dpi" className="mt-1.5"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="96">Screen — 96 dpi (smallest files)</SelectItem>
+              <SelectItem value="150">Standard — 150 dpi</SelectItem>
+              <SelectItem value="300">Print — 300 dpi (largest files)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       )}
-    </div>
+    </ToolShell>
   );
 };
 

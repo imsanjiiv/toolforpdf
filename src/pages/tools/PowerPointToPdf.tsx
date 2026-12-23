@@ -1,116 +1,116 @@
-import { useState } from "react";
-import jsPDF from "jspdf";
-import JSZip from "jszip";
-import { Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { toast } from "@/hooks/use-toast";
+import ToolShell from "@/components/tool/ToolShell";
+import { checkAborted } from "@/hooks/use-job";
+import { addElementAsImages, createStage, isWinAnsi } from "@/lib/convert/htmlPdf";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { PdfError } from "@/lib/pdf/errors";
+import { escapeHtml } from "@/lib/pdf/files";
+import { plural, stem } from "@/lib/pdf/tool-helpers";
 
-// Lightweight client-side PPTX → PDF: extracts text from each slide's XML.
-// Keeps things working without a server. Layout/visuals won't match the original deck.
+interface Para { text: string; title: boolean; level: number }
+const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const NS_P = "http://schemas.openxmlformats.org/presentationml/2006/main";
 
-const PowerPointToPdf = () => {
-  const [busy, setBusy] = useState(false);
-
-  const handleFiles = async (files: File[]) => {
-    const f = files[0];
-    if (!f) return;
-    if (!/\.pptx$/i.test(f.name)) {
-      toast({ title: "PPTX only", description: "Older .ppt is not supported in browser." });
-      return;
+function readSlide(xml: string): Para[] {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const out: Para[] = [];
+  for (const shape of Array.from(doc.getElementsByTagNameNS(NS_P, "sp"))) {
+    const ph = shape.getElementsByTagNameNS(NS_P, "ph")[0];
+    const title = /title/i.test(ph?.getAttribute("type") ?? "");
+    for (const p of Array.from(shape.getElementsByTagNameNS(NS_A, "p"))) {
+      const text = Array.from(p.getElementsByTagNameNS(NS_A, "t")).map((t) => t.textContent ?? "").join("").trim();
+      if (!text) continue;
+      const level = Number(p.getElementsByTagNameNS(NS_A, "pPr")[0]?.getAttribute("lvl") ?? 0);
+      out.push({ text, title, level });
     }
-    setBusy(true);
-    try {
-      const zip = await JSZip.loadAsync(f);
-      const slideNames = Object.keys(zip.files)
+  }
+  // Tables and grouped shapes keep their text in a:t outside p:sp.
+  if (!out.length) {
+    for (const p of Array.from(doc.getElementsByTagNameNS(NS_A, "p"))) {
+      const text = Array.from(p.getElementsByTagNameNS(NS_A, "t")).map((t) => t.textContent ?? "").join("").trim();
+      if (text) out.push({ text, title: false, level: 0 });
+    }
+  }
+  return out;
+}
+
+const PowerPointToPdf = () => (
+  <ToolShell
+    accept={ACCEPT.pptx}
+    dropLabel="Select a PowerPoint file (.pptx)"
+    dropHint="The text of every slide is written to a PDF page of the same shape."
+    actionLabel="Convert to PDF"
+    notice="Only the text of the slides is converted — titles and bullet points, in order. Pictures, backgrounds, charts, animations and the original positioning are not reproduced. For a PDF that looks exactly like your slides, use PowerPoint's own “Save as PDF”. The old .ppt format is not supported."
+    run={async ([input], ctx) => {
+      ctx.progress(null, "Reading the presentation");
+      const { default: JSZip } = await import("jszip");
+      const { jsPDF } = await import("jspdf");
+      let zip;
+      try {
+        zip = await JSZip.loadAsync(input.file);
+      } catch {
+        throw new PdfError("invalid-input", "This file could not be read as a PowerPoint presentation.");
+      }
+      const names = Object.keys(zip.files)
         .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
-        .sort((a, b) => {
-          const na = parseInt(a.match(/slide(\d+)\.xml/i)![1], 10);
-          const nb = parseInt(b.match(/slide(\d+)\.xml/i)![1], 10);
-          return na - nb;
-        });
+        .sort((a, b) => Number(a.match(/(\d+)\.xml/)![1]) - Number(b.match(/(\d+)\.xml/)![1]));
+      if (!names.length) throw new PdfError("invalid-input", "No slides were found in this file.");
 
-      if (!slideNames.length) {
-        toast({ title: "No slides found", variant: "destructive" });
-        setBusy(false);
-        return;
-      }
+      // Slide size in points (EMU / 12700); 16:9 when the file does not say.
+      const pres = await zip.file("ppt/presentation.xml")?.async("string");
+      const m = pres?.match(/<p:sldSz[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/);
+      const W = m ? Number(m[1]) / 12700 : 960;
+      const H = m ? Number(m[2]) / 12700 : 540;
 
-      const pdf = new jsPDF({ unit: "pt", format: [960, 540], orientation: "landscape" });
-      const margin = 60;
-      let first = true;
-      const parser = new DOMParser();
+      const slides: Para[][] = [];
+      for (const n of names) slides.push(readSlide(await zip.file(n)!.async("string")));
+      if (!slides.some((s) => s.length)) throw new PdfError("no-text", "These slides contain no text — only pictures or drawings, which this converter does not reproduce.");
 
-      for (const name of slideNames) {
-        if (!first) pdf.addPage([960, 540], "landscape");
-        first = false;
+      const orientation = W > H ? "landscape" : "portrait";
+      const pdf = new jsPDF({ unit: "pt", format: [W, H], orientation, compress: true });
+      const latin = isWinAnsi(slides.flat().map((p) => p.text).join(""));
+      const margin = Math.round(W * 0.06);
 
-        // Yellow accent bar
-        pdf.setFillColor(255, 204, 0);
-        pdf.rect(0, 0, 12, 540, "F");
-
-        const xml = await zip.file(name)!.async("string");
-        const doc = parser.parseFromString(xml, "application/xml");
-        const paragraphs = Array.from(doc.getElementsByTagName("a:p"));
-
-        let y = margin + 10;
-        let isFirstPara = true;
-
-        for (const p of paragraphs) {
-          const runs = Array.from(p.getElementsByTagName("a:t"));
-          const text = runs.map((r) => r.textContent || "").join("").trim();
-          if (!text) continue;
-
-          if (isFirstPara) {
-            pdf.setFont("helvetica", "bold");
-            pdf.setFontSize(28);
-            pdf.setTextColor(20);
-            isFirstPara = false;
-          } else {
-            pdf.setFont("helvetica", "normal");
-            pdf.setFontSize(16);
-            pdf.setTextColor(60);
+      if (latin) {
+        slides.forEach((paras, si) => {
+          checkAborted(ctx.signal);
+          if (si > 0) pdf.addPage([W, H], orientation);
+          let y = margin + 24;
+          if (!paras.length) {
+            pdf.setFont("helvetica", "italic"); pdf.setFontSize(12); pdf.setTextColor(130);
+            pdf.text(`Slide ${si + 1} has no text.`, margin, y);
           }
-
-          const lines = pdf.splitTextToSize(text, 960 - margin * 2);
-          if (y + lines.length * 22 > 540 - margin) break;
-          pdf.text(lines, margin, y);
-          y += lines.length * 22 + 8;
-        }
-
-        // Slide number
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(10);
-        pdf.setTextColor(150);
-        const num = name.match(/slide(\d+)/i)![1];
-        pdf.text(`${num} / ${slideNames.length}`, 960 - margin, 540 - 24);
+          for (const p of paras) {
+            const size = p.title ? 28 : 16;
+            const indent = p.title ? 0 : 18 * p.level;
+            pdf.setFont("helvetica", p.title ? "bold" : "normal");
+            pdf.setFontSize(size);
+            pdf.setTextColor(p.title ? 20 : 55);
+            const lines = pdf.splitTextToSize((p.title ? "" : "• ") + p.text, W - 2 * margin - indent) as string[];
+            for (const line of lines) {
+              // Text that does not fit continues on an extra page instead of being dropped.
+              if (y > H - margin) { pdf.addPage([W, H], orientation); y = margin + 24; }
+              pdf.text(line, margin + indent, y);
+              y += size * 1.3;
+            }
+            y += size * 0.35;
+          }
+          ctx.progress((si + 1) / slides.length, "Writing slides");
+        });
+      } else {
+        const px = (pt: number) => Math.round((pt * 96) / 72);
+        const html = slides.map((paras, si) =>
+          `<div class="slide">${paras.length ? paras.map((p) => (p.title ? `<h1>${escapeHtml(p.text)}</h1>` : `<p style="margin-left:${24 * p.level}px">• ${escapeHtml(p.text)}</p>`)).join("") : `<p class="none">Slide ${si + 1} has no text.</p>`}</div>`,
+        ).join("");
+        const stage = await createStage(html, px(W), `.slide{box-sizing:border-box;min-height:${px(H)}px;padding:${px(margin)}px} h1{font-size:28pt;margin:0 0 14pt} p{font-size:16pt;margin:0 0 8pt} .none{color:#888;font-style:italic}`);
+        try { await addElementAsImages(pdf, stage.body, { width: W, height: H, margin: 0 }, ctx, true); } finally { stage.dispose(); }
       }
-
-      pdf.save(f.name.replace(/\.pptx$/i, "") + ".pdf");
-      toast({ title: "Converted", description: `${slideNames.length} slides saved as PDF.` });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Conversion failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <FileDropzone
-        onFiles={handleFiles}
-        accept={{ "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"] }}
-        multiple={false}
-        label={busy ? "Converting..." : "Select a PowerPoint file (.pptx)"}
-        hint="Extracts slide text into clean PDF pages. Visuals are simplified."
-      />
-      {busy && (
-        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Converting your slides...
-        </div>
-      )}
-    </div>
-  );
-};
+      return {
+        files: [{ name: `${stem(input.file)}.pdf`, blob: pdf.output("blob") as Blob }],
+        title: `PDF ready — ${plural(slides.length, "slide")}`,
+        detail: latin ? "Slide text only; pictures and layout are not included." : "Slide text only, saved as page images because of non-Latin characters.",
+      };
+    }}
+  />
+);
 
 export default PowerPointToPdf;

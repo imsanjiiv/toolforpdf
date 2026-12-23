@@ -9,12 +9,21 @@ const XIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
+const socials = [
+  { Icon: Globe, href: "https://imsanjiiv.github.io/", label: "Website" },
+  { Icon: Instagram, href: "https://www.instagram.com/isanjiiv", label: "Instagram" },
+  { Icon: Linkedin, href: "https://www.linkedin.com/in/isanjiiv", label: "LinkedIn" },
+  { Icon: Youtube, href: "https://m.youtube.com/@isanjiiv", label: "YouTube" },
+  { Icon: XIcon, href: "https://x.com/isanjiiv", label: "X" },
+  { Icon: Mail, href: "mailto:sanjeev753304@gmail.com", label: "Email" },
+];
+
 const Footer = () => {
-  const cats: ToolCategory[] = ["organize", "optimize", "convert-to", "convert-from"];
+  const cats: ToolCategory[] = ["organize", "convert-to", "convert-from", "edit"];
 
   return (
     <footer className="mt-8 border-t border-border bg-secondary/50">
-      <div className="container py-16">
+      <div className="container py-12">
         <div className="grid gap-10 md:grid-cols-6">
           <div className="md:col-span-2">
             <Link to="/" className="flex items-center gap-2.5 font-display text-lg font-extrabold md:text-xl">
@@ -22,36 +31,12 @@ const Footer = () => {
               <span className="flex items-baseline gap-1">
                 <span className="text-foreground">TOOL</span>
                 <span className="text-sm font-semibold text-muted-foreground md:text-base">FOR</span>
-                <span className="bg-gradient-to-r from-primary-deep to-primary bg-clip-text text-transparent">
-                  PDF
-                </span>
+                <span className="text-primary-deep">PDF</span>
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Free, private, in-browser PDF tools. Beautifully designed for everyone no
-              uploads, no signup, no limits.
+              PDF tools that run in your browser. Your files are processed on your own device and are not uploaded.
             </p>
-            <div className="mt-5 flex items-center gap-2">
-              {[
-                { Icon: Globe, href: "https://imsanjiiv.github.io/", label: "Website" },
-                { Icon: Instagram, href: "https://www.instagram.com/isanjiiv", label: "Instagram" },
-                { Icon: Linkedin, href: "https://www.linkedin.com/in/isanjiiv", label: "LinkedIn" },
-                { Icon: Youtube, href: "https://m.youtube.com/@isanjiiv", label: "YouTube" },
-                { Icon: XIcon, href: "https://x.com/isanjiiv", label: "X" },
-                { Icon: Mail, href: "mailto:sanjeev753304@gmail.com", label: "Email" },
-              ].map(({ Icon, href, label }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-background text-muted-foreground transition-smooth hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary-deep"
-                >
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
           </div>
 
           {cats.map((c) => (
@@ -75,19 +60,22 @@ const Footer = () => {
 
 
         <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} TOOL FOR PDF. All rights reserved.</p>
-          <p>
-            Made with{" "}
-            <Heart className="inline h-4 w-4 text-destructive" fill="currentColor" /> by{" "}
-            <a
-              href="https://imsanjiiv.github.io/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-foreground transition-smooth hover:text-primary-deep"
-            >
-              Sanjeev Kumar
-            </a>
-          </p>
+          <p>© {new Date().getFullYear()} TOOL FOR PDF</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span>
+              Made with <Heart className="inline h-4 w-4 text-destructive" fill="currentColor" aria-label="love" /> by{" "}
+              <a href="https://imsanjiiv.github.io/" target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground transition-smooth hover:text-primary-deep">
+                Sanjeev Kumar
+              </a>
+            </span>
+            <span className="flex items-center gap-0.5">
+              {socials.map(({ Icon, href, label }) => (
+                <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-smooth hover:text-foreground">
+                  <Icon className="h-4 w-4" />
+                </a>
+              ))}
+            </span>
+          </div>
         </div>
       </div>
     </footer>

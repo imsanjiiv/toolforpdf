@@ -1,70 +1,66 @@
-import { useState } from "react";
-import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import * as XLSX from "xlsx";
-import { Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { toast } from "@/hooks/use-toast";
+import ToolShell from "@/components/tool/ToolShell";
+import { eachPage, scannedError } from "@/lib/convert/fromPdf";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { lineString, pageText, TextItem, toLines } from "@/lib/pdf/render";
+import { plural, stem } from "@/lib/pdf/tool-helpers";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+/** Splits a line into cells (with their left edge) at gaps clearly wider than a word space. */
+function cellsOf(line: TextItem[]): { x: number; text: string }[] {
+  const groups: TextItem[][] = [];
+  line.forEach((it, i) => {
+    const prev = line[i - 1];
+    if (prev && it.x - (prev.x + prev.w) <= Math.max(6, (prev.h || 10) * 0.9)) groups[groups.length - 1].push(it);
+    else groups.push([it]);
+  });
+  return groups.map((g) => ({ x: g[0].x, text: lineString(g) })).filter((c) => c.text);
+}
 
-const PdfToExcel = () => {
-  const [busy, setBusy] = useState(false);
-
-  const handleFiles = async (files: File[]) => {
-    const f = files[0];
-    if (!f) return;
-    setBusy(true);
-    try {
-      const data = new Uint8Array(await f.arrayBuffer());
-      const pdf = await pdfjsLib.getDocument({ data }).promise;
-      const wb = XLSX.utils.book_new();
-
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const text = await page.getTextContent();
-
-        // Bucket items by row (y), sort columns by x
-        const rowsMap: Record<number, { x: number; str: string }[]> = {};
-        for (const item of text.items as any[]) {
-          const y = Math.round(item.transform[5]);
-          (rowsMap[y] ??= []).push({ x: item.transform[4], str: item.str });
-        }
-        const ys = Object.keys(rowsMap).map(Number).sort((a, b) => b - a);
-        const aoa: string[][] = ys.map((y) =>
-          rowsMap[y].sort((a, b) => a.x - b.x).map((c) => c.str)
-        );
-
-        const ws = XLSX.utils.aoa_to_sheet(aoa);
-        XLSX.utils.book_append_sheet(wb, ws, `Page ${i}`.slice(0, 31));
-      }
-
-      XLSX.writeFile(wb, f.name.replace(/\.pdf$/i, "") + ".xlsx");
-      toast({ title: "Converted", description: "Each PDF page exported to a sheet." });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Conversion failed", description: "Best with text-based, tabular PDFs.", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
+/** Lines up cells into columns by clustering their left edges. */
+function toGrid(lines: TextItem[][]): (string | number)[][] {
+  const rows = lines.map(cellsOf).filter((r) => r.length);
+  const starts = rows.flat().map((c) => c.x).sort((a, b) => a - b);
+  const columns: number[] = [];
+  for (const x of starts) if (!columns.length || x - columns[columns.length - 1] > 12) columns.push(x);
+  // A cell belongs to the last column that starts at or before it.
+  const columnOf = (x: number) => {
+    let best = 0;
+    columns.forEach((c, i) => { if (c <= x + 0.5) best = i; });
+    return best;
   };
+  return rows.map((cells) => {
+    const row: (string | number)[] = Array(columns.length).fill("");
+    for (const c of cells) {
+      const i = columnOf(c.x);
+      row[i] = row[i] === "" ? c.text : `${row[i]} ${c.text}`;
+    }
+    // Plain numbers become numeric cells so they can be summed; anything else stays text.
+    return row.map((v) => (typeof v === "string" && /^-?(0|[1-9]\d{0,2}(,\d{3})+|[1-9]\d*)(\.\d+)?$/.test(v) && v.length < 16 ? Number(v.replace(/,/g, "")) : v));
+  });
+}
 
-  return (
-    <div className="space-y-6">
-      <FileDropzone
-        onFiles={handleFiles}
-        accept={{ "application/pdf": [".pdf"] }}
-        multiple={false}
-        label={busy ? "Converting..." : "Select a PDF to convert to Excel"}
-        hint="Each page becomes a sheet with rows & columns inferred from layout."
-      />
-      {busy && (
-        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Building spreadsheet...
-        </div>
-      )}
-    </div>
-  );
-};
+const PdfToExcel = () => (
+  <ToolShell
+    accept={ACCEPT.pdf}
+    dropLabel="Select a PDF to convert to Excel"
+    dropHint="Each page becomes a worksheet."
+    actionLabel="Convert to Excel"
+    notice="Rows and columns are worked out from where the text sits on the page. Clean tables convert well; merged cells, multi-line cells and tables without clear gaps may need tidying up. Scanned PDFs have no text to place in cells — use PDF to Word with text recognition for those."
+    run={async ([input], ctx) => {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.utils.book_new();
+      let sheets = 0;
+      await eachPage(input.file, ctx, "Reading page", async (page, i) => {
+        const grid = toGrid(toLines((await pageText(page)).items));
+        if (!grid.length) return;
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grid), `Page ${i}`);
+        sheets++;
+      });
+      if (!sheets) throw scannedError();
+      const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const blob = new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      return { files: [{ name: `${stem(input.file)}.xlsx`, blob }], title: "Excel workbook ready", detail: `${plural(sheets, "worksheet")}, one per page with text.` };
+    }}
+  />
+);
 
 export default PdfToExcel;

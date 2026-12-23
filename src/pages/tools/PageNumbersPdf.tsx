@@ -1,67 +1,38 @@
 import { useState } from "react";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { Download, Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { Button } from "@/components/ui/button";
+import ToolShell from "@/components/tool/ToolShell";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { toast } from "@/hooks/use-toast";
-
-type Pos = "bottom-center" | "bottom-right" | "bottom-left" | "top-center" | "top-right" | "top-left";
+import { Switch } from "@/components/ui/switch";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { runPdfJob } from "@/lib/pdf/client";
+import type { Corner } from "@/lib/pdf/layout";
+import { bytesOf, jobOpts, pdfOut, plural, stem } from "@/lib/pdf/tool-helpers";
 
 const PageNumbersPdf = () => {
-  const [file, setFile] = useState<File | null>(null);
-  const [pos, setPos] = useState<Pos>("bottom-center");
+  const [position, setPosition] = useState<Corner>("bottom-center");
   const [size, setSize] = useState(12);
   const [start, setStart] = useState(1);
-  const [busy, setBusy] = useState(false);
-
-  const run = async () => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const pdf = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()));
-      const font = await pdf.embedFont(StandardFonts.Helvetica);
-      const pages = pdf.getPages();
-      pages.forEach((p, i) => {
-        const text = `${i + start} / ${pages.length + start - 1}`;
-        const tw = font.widthOfTextAtSize(text, size);
-        const { width, height } = p.getSize();
-        const margin = 24;
-        let x = margin, y = margin;
-        if (pos.includes("right")) x = width - tw - margin;
-        if (pos.includes("center")) x = (width - tw) / 2;
-        if (pos.startsWith("top")) y = height - margin - size;
-        p.drawText(text, { x, y, size, font, color: rgb(0.2, 0.2, 0.2) });
-      });
-      const out = await pdf.save();
-      const url = URL.createObjectURL(new Blob([out as BlobPart], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name.replace(/\.pdf$/i, "") + "-numbered.pdf";
-      a.click();
-      URL.revokeObjectURL(url);
-      toast({ title: "Done", description: "Page numbers added." });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const [showTotal, setShowTotal] = useState(true);
   return (
-    <div className="space-y-6">
-      {!file && <FileDropzone onFiles={(f) => setFile(f[0] ?? null)} accept={{ "application/pdf": [".pdf"] }} multiple={false} label="Select a PDF" />}
-      {file && (
-        <div className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-card">
-          <p className="text-sm text-muted-foreground">{file.name}</p>
+    <ToolShell
+      accept={ACCEPT.pdf}
+      dropLabel="Select a PDF"
+      dropHint="Number every page, in the corner you choose."
+      actionLabel="Add page numbers"
+      canRun={size >= 6 && size <= 72 && start >= 0}
+      run={async ([input], ctx) => {
+        const res = await runPdfJob("pageNumbers", { file: await bytesOf(input.file), position, size, start, showTotal }, jobOpts(ctx));
+        return { files: [pdfOut(res.files[0], `${stem(input.file)}-numbered.pdf`)], title: `${plural(input.pages ?? 0, "page")} numbered` };
+      }}
+    >
+      {() => (
+        <>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <Label>Position</Label>
-              <Select value={pos} onValueChange={(v) => setPos(v as Pos)}>
-                <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+              <Label htmlFor="pn-pos">Position</Label>
+              <Select value={position} onValueChange={(v) => setPosition(v as Corner)}>
+                <SelectTrigger id="pn-pos" className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="bottom-center">Bottom center</SelectItem>
                   <SelectItem value="bottom-right">Bottom right</SelectItem>
@@ -73,24 +44,21 @@ const PageNumbersPdf = () => {
               </Select>
             </div>
             <div>
-              <Label>Font size</Label>
-              <Input type="number" min={6} max={48} value={size} onChange={(e) => setSize(Number(e.target.value))} className="mt-1.5" />
+              <Label htmlFor="pn-size">Font size (6–72)</Label>
+              <Input id="pn-size" type="number" min={6} max={72} value={size} onChange={(e) => setSize(Number(e.target.value))} className="mt-1.5" />
             </div>
             <div>
-              <Label>Start at</Label>
-              <Input type="number" min={1} value={start} onChange={(e) => setStart(Number(e.target.value))} className="mt-1.5" />
+              <Label htmlFor="pn-start">First number</Label>
+              <Input id="pn-start" type="number" min={0} value={start} onChange={(e) => setStart(Number(e.target.value))} className="mt-1.5" />
             </div>
           </div>
-          <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => setFile(null)} disabled={busy}>Choose another</Button>
-            <Button variant="hero" size="lg" onClick={run} disabled={busy}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              {busy ? "Working..." : "Add page numbers"}
-            </Button>
+          <div className="flex items-center gap-3">
+            <Switch id="pn-total" checked={showTotal} onCheckedChange={setShowTotal} />
+            <Label htmlFor="pn-total">Show the total, as in “3 / 12”</Label>
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </ToolShell>
   );
 };
 

@@ -1,69 +1,34 @@
-import { useState } from "react";
-import mammoth from "mammoth";
-import jsPDF from "jspdf";
-import { Download, Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { Button } from "@/components/ui/button";
-import { toast } from "@/hooks/use-toast";
+import ToolShell from "@/components/tool/ToolShell";
+import { htmlToPdf } from "@/lib/convert/htmlPdf";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { PdfError } from "@/lib/pdf/errors";
+import { plural, stem } from "@/lib/pdf/tool-helpers";
 
-const WordToPdf = () => {
-  const [busy, setBusy] = useState(false);
-
-  const handleFiles = async (files: File[]) => {
-    const f = files[0];
-    if (!f) return;
-    if (!/\.docx?$/i.test(f.name)) {
-      toast({ title: "Word files only", description: ".docx files supported (older .doc may not work)." });
-      return;
-    }
-    setBusy(true);
-    try {
-      const arrayBuffer = await f.arrayBuffer();
-      const { value: html } = await mammoth.convertToHtml({ arrayBuffer });
-      // Render html in a hidden container, then convert to PDF using jsPDF.html
-      const container = document.createElement("div");
-      container.style.cssText = "position:fixed;left:-99999px;top:0;width:680px;padding:40px;font-family:Inter,Arial,sans-serif;font-size:12pt;line-height:1.5;color:#111;background:#fff;";
-      container.innerHTML = html;
-      document.body.appendChild(container);
-
-      const pdf = new jsPDF({ unit: "pt", format: "a4" });
-      await pdf.html(container, {
-        callback: (doc) => {
-          doc.save(f.name.replace(/\.docx?$/i, "") + ".pdf");
-          document.body.removeChild(container);
-          toast({ title: "Converted", description: "Word document saved as PDF." });
-        },
-        x: 0,
-        y: 0,
-        width: 595, // A4 width in pt
-        windowWidth: 760,
-        autoPaging: "text",
-        margin: [40, 40, 40, 40],
-      });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Conversion failed", description: "Try with a simpler .docx file.", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <FileDropzone
-        onFiles={handleFiles}
-        accept={{ "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"] }}
-        multiple={false}
-        label={busy ? "Converting..." : "Select a Word document (.docx)"}
-        hint="Text and basic formatting are preserved. Complex layouts may differ."
-      />
-      {busy && (
-        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Converting your document...
-        </div>
-      )}
-    </div>
-  );
-};
+const WordToPdf = () => (
+  <ToolShell
+    accept={ACCEPT.docx}
+    dropLabel="Select a Word document (.docx)"
+    dropHint="Headings, paragraphs, lists, tables and pictures are converted."
+    actionLabel="Convert to PDF"
+    notice="The document is re-laid-out for A4, so page breaks and fonts will differ from Word. Headers, footers, footnotes, columns and text boxes are not converted. Documents in non-Latin scripts are converted as page images (the text is not selectable). The old .doc format is not supported — save it as .docx first."
+    run={async ([input], ctx) => {
+      ctx.progress(null, "Reading the document");
+      const { default: mammoth } = await import("mammoth");
+      let html: string;
+      try {
+        html = (await mammoth.convertToHtml({ arrayBuffer: await input.file.arrayBuffer() })).value;
+      } catch {
+        throw new PdfError("invalid-input", "This file could not be read as a Word document. It may be damaged or password protected.");
+      }
+      if (!html.trim()) throw new PdfError("invalid-input", "This Word document has no content to convert.");
+      const res = await htmlToPdf(html, ctx);
+      return {
+        files: [{ name: `${stem(input.file)}.pdf`, blob: res.blob }],
+        title: `PDF ready — ${plural(res.pages, "page")}`,
+        detail: res.mode === "text" ? "Text in the PDF is selectable and searchable." : "This document uses characters outside the built-in PDF fonts, so pages were saved as images.",
+      };
+    }}
+  />
+);
 
 export default WordToPdf;

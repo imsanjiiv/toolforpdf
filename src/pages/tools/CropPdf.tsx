@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { PDFDocument } from "pdf-lib";
-import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { Download, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import ToolShell from "@/components/tool/ToolShell";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { runPdfJob } from "@/lib/pdf/client";
+import { openPdf, PDFDocumentProxy } from "@/lib/pdf/render";
+import { bytesOf, jobOpts, pdfOut, plural, stem } from "@/lib/pdf/tool-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 
 type Side = "top" | "right" | "bottom" | "left";
 type Margins = Record<Side, number>; // in PDF points
 
 const PREVIEW_MAX = 560;
 
-const CropPdf = () => {
-  const [file, setFile] = useState<File | null>(null);
+interface CropConfig { applyToAll: boolean; m: Margins; perPage: Record<number, Margins> }
+
+const CropEditor = ({ file, onChange }: { file: File; onChange: (c: CropConfig) => void }) => {
   const [m, setM] = useState<Margins>({ top: 20, right: 20, bottom: 20, left: 20 });
-  const [busy, setBusy] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [numPages, setNumPages] = useState(0);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 }); // PDF points
@@ -30,7 +27,7 @@ const CropPdf = () => {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
+  const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
   const dragRef = useRef<{ side: Side | "move" | null; startX: number; startY: number; start: Margins }>({
     side: null, startX: 0, startY: 0, start: { top: 0, right: 0, bottom: 0, left: 0 },
   });
@@ -42,30 +39,25 @@ const CropPdf = () => {
     else setPerPage((p) => ({ ...p, [pageIndex]: next }));
   }, [applyToAll, pageIndex]);
 
-  // Load PDF when file changes
+  useEffect(() => onChange({ applyToAll, m, perPage }), [applyToAll, m, perPage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Open the PDF for previewing; close it again when the editor goes away.
   useEffect(() => {
-    if (!file) {
-      pdfDocRef.current = null;
-      setNumPages(0);
-      setPageIndex(0);
-      setPerPage({});
-      return;
-    }
     let cancelled = false;
-    (async () => {
-      try {
-        const buf = await file.arrayBuffer();
-        const doc = await pdfjsLib.getDocument({ data: buf }).promise;
-        if (cancelled) return;
+    let opened: PDFDocumentProxy | null = null;
+    openPdf(file)
+      .then((doc) => {
+        opened = doc;
+        if (cancelled) return void doc.destroy();
         pdfDocRef.current = doc;
         setNumPages(doc.numPages);
-        setPageIndex(0);
-      } catch (e) {
-        console.error(e);
-        toast({ title: "Could not load PDF", variant: "destructive" });
-      }
-    })();
-    return () => { cancelled = true; };
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      pdfDocRef.current = null;
+      void opened?.destroy();
+    };
   }, [file]);
 
   // Render the current page
@@ -150,36 +142,6 @@ const CropPdf = () => {
 
   const onPointerUp = () => { dragRef.current.side = null; };
 
-  const run = async () => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const pdf = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()));
-      pdf.getPages().forEach((p, i) => {
-        const mm = applyToAll ? m : (perPage[i] ?? m);
-        const { width, height } = p.getSize();
-        const x = mm.left, y = mm.bottom;
-        const w = Math.max(10, width - mm.left - mm.right);
-        const h = Math.max(10, height - mm.top - mm.bottom);
-        p.setCropBox(x, y, w, h);
-        p.setMediaBox(x, y, w, h);
-      });
-      const out = await pdf.save();
-      const url = URL.createObjectURL(new Blob([out as BlobPart], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name.replace(/\.pdf$/i, "") + "-cropped.pdf";
-      a.click();
-      URL.revokeObjectURL(url);
-      toast({ title: "Done", description: "PDF cropped." });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   // Crop rectangle in CSS pixels, top-left origin
   const cropPx = {
     left: currentMargins.left * ptToPx,
@@ -193,22 +155,11 @@ const CropPdf = () => {
   const fields: Side[] = ["top", "right", "bottom", "left"];
 
   return (
-    <div className="space-y-6">
-      {!file && (
-        <FileDropzone
-          onFiles={(f) => setFile(f[0] ?? null)}
-          accept={{ "application/pdf": [".pdf"] }}
-          multiple={false}
-          label="Select a PDF"
-          hint="Drag the handles on the preview to crop, or fine-tune with the inputs below."
-        />
-      )}
-      {file && (
         <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           {/* Preview */}
           <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="truncate text-sm text-muted-foreground">{file.name}</p>
+              <p className="text-sm text-muted-foreground">Preview</p>
               {numPages > 1 && (
                 <div className="flex items-center gap-2">
                   <Button
@@ -359,18 +310,32 @@ const CropPdf = () => {
               >
                 Reset margins
               </Button>
-              <Button variant="hero" size="lg" onClick={run} disabled={busy}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                {busy ? "Working..." : "Crop PDF"}
-              </Button>
-              <Button variant="ghost" onClick={() => setFile(null)} disabled={busy}>
-                Choose another
-              </Button>
             </div>
           </div>
         </div>
-      )}
-    </div>
+  );
+};
+
+const CropPdf = () => {
+  const [config, setConfig] = useState<CropConfig | null>(null);
+  return (
+    <ToolShell
+      accept={ACCEPT.pdf}
+      bare
+      dropLabel="Select a PDF to crop"
+      dropHint="Drag the handles on the preview to trim the margins."
+      actionLabel="Crop PDF"
+      canRun={!!config}
+      notice="Cropping changes the visible area of each page. The trimmed content is hidden, not deleted from the file — do not use cropping to remove confidential information."
+      run={async ([input], ctx) => {
+        const c = config!;
+        const margins = c.applyToAll ? [c.m] : Array.from({ length: input.pages ?? 1 }, (_, i) => c.perPage[i] ?? c.m);
+        const res = await runPdfJob("crop", { file: await bytesOf(input.file), margins }, jobOpts(ctx));
+        return { files: [pdfOut(res.files[0], `${stem(input.file)}-cropped.pdf`)], title: `${plural(input.pages ?? 0, "page")} cropped` };
+      }}
+    >
+      {([input]) => <CropEditor key={input.id} file={input.file} onChange={setConfig} />}
+    </ToolShell>
   );
 };
 

@@ -1,200 +1,74 @@
-import { useEffect, useState } from "react";
-import { PDFDocument } from "pdf-lib";
-import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { Download, Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
+import { useState } from "react";
+import ToolShell from "@/components/tool/ToolShell";
+import { PageGrid, PageThumb } from "@/components/tool/PageGrid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { runPdfJob } from "@/lib/pdf/client";
+import { parseRangeGroups, toRangeString } from "@/lib/pdf/pages";
+import { bytesOf, jobOpts, pdfOut, plural, stem } from "@/lib/pdf/tool-helpers";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
-
-type Mode = "ranges" | "extract";
+type Mode = "ranges" | "each";
 
 const SplitPdf = () => {
-  const [file, setFile] = useState<File | null>(null);
-  const [bytes, setBytes] = useState<Uint8Array | null>(null);
-  const [thumbs, setThumbs] = useState<string[]>([]);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<Mode>("extract");
-  const [ranges, setRanges] = useState("1-1");
-
-  const handleFiles = async (files: File[]) => {
-    const f = files[0];
-    if (!f) return;
-    setFile(f);
-    setSelected(new Set());
-    setThumbs([]);
-    const buf = new Uint8Array(await f.arrayBuffer());
-    setBytes(buf);
-    const pdf = await pdfjsLib.getDocument({ data: buf.slice() }).promise;
-    const out: string[] = [];
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const viewport = page.getViewport({ scale: 0.4 });
-      const canvas = document.createElement("canvas");
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext("2d")!;
-      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-      out.push(canvas.toDataURL("image/jpeg", 0.7));
-    }
-    setThumbs(out);
-  };
-
-  const toggle = (i: number) => {
-    const next = new Set(selected);
-    next.has(i) ? next.delete(i) : next.add(i);
-    setSelected(next);
-  };
-
-  const parseRanges = (input: string, total: number): number[][] => {
-    return input
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => {
-        const [a, b] = part.split("-").map((s) => parseInt(s.trim(), 10));
-        const start = Math.max(1, a);
-        const end = Math.min(total, isNaN(b) ? a : b);
-        const arr: number[] = [];
-        for (let i = start; i <= end; i++) arr.push(i);
-        return arr;
-      })
-      .filter((arr) => arr.length > 0);
-  };
-
-  const split = async () => {
-    if (!bytes || !file) return;
-    setBusy(true);
-    try {
-      const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-      const total = src.getPageCount();
-      let groups: number[][] = [];
-      if (mode === "extract") {
-        const sel = [...selected].sort((a, b) => a - b);
-        if (!sel.length) {
-          toast({ title: "Select pages first" });
-          setBusy(false);
-          return;
-        }
-        groups = [sel];
-      } else {
-        groups = parseRanges(ranges, total);
-        if (!groups.length) {
-          toast({ title: "Invalid ranges", description: "Try '1-3, 5, 7-9'." });
-          setBusy(false);
-          return;
-        }
-      }
-      const baseName = file.name.replace(/\.pdf$/i, "");
-      for (let g = 0; g < groups.length; g++) {
-        const out = await PDFDocument.create();
-        const pages = await out.copyPages(src, groups[g].map((p) => p - 1));
-        pages.forEach((p) => out.addPage(p));
-        const data = await out.save();
-        const blob = new Blob([data as BlobPart], { type: "application/pdf" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = groups.length === 1 ? `${baseName}-split.pdf` : `${baseName}-part-${g + 1}.pdf`;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
-      toast({ title: "Done", description: `${groups.length} file(s) downloaded.` });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Split failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => () => setThumbs([]), []);
+  const [mode, setMode] = useState<Mode>("ranges");
+  const [ranges, setRanges] = useState("");
 
   return (
-    <div className="space-y-6">
-      {!file && (
-        <FileDropzone
-          onFiles={handleFiles}
-          accept={{ "application/pdf": [".pdf"] }}
-          multiple={false}
-          label="Select a PDF to split"
-          hint="Pick pages or define ranges to extract."
-        />
-      )}
-
-      {file && (
+    <ToolShell
+      accept={ACCEPT.pdf}
+      dropLabel="Select a PDF to split"
+      dropHint="Split by page ranges, or save every page as its own file."
+      actionLabel="Split PDF"
+      canRun={mode === "each" || ranges.trim().length > 0}
+      run={async ([input], ctx) => {
+        const total = input.pages ?? 0;
+        const groups = mode === "each" ? Array.from({ length: total }, (_, i) => [i + 1]) : parseRangeGroups(ranges, total);
+        const res = await runPdfJob("pick", { file: await bytesOf(input.file), groups }, jobOpts(ctx));
+        const name = stem(input.file);
+        const pad = String(total).length;
+        const files = res.files.map((b, i) =>
+          pdfOut(b, groups[i].length === 1 ? `${name}-page-${String(groups[i][0]).padStart(pad, "0")}.pdf` : `${name}-pages-${toRangeString(groups[i])}.pdf`),
+        );
+        // The same range typed twice would give two files with one name.
+        const seen = new Map<string, number>();
+        files.forEach((f) => {
+          const n = (seen.get(f.name) ?? 0) + 1;
+          seen.set(f.name, n);
+          if (n > 1) f.name = f.name.replace(/\.pdf$/, `-${n}.pdf`);
+        });
+        return { files, title: `Split into ${plural(files.length, "file")}`, zipName: `${name}-split.zip` };
+      }}
+    >
+      {([input]) => (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button variant={mode === "extract" ? "hero" : "soft"} size="sm" onClick={() => setMode("extract")}>
-              Pick pages
-            </Button>
-            <Button variant={mode === "ranges" ? "hero" : "soft"} size="sm" onClick={() => setMode("ranges")}>
-              Custom ranges
-            </Button>
-            <div className="ml-auto text-sm text-muted-foreground">{file.name}</div>
+            <Button variant={mode === "ranges" ? "hero" : "soft"} size="sm" onClick={() => setMode("ranges")}>By page ranges</Button>
+            <Button variant={mode === "each" ? "hero" : "soft"} size="sm" onClick={() => setMode("each")}>Every page separately</Button>
           </div>
-
-          {mode === "ranges" && (
+          {mode === "ranges" ? (
             <div>
-              <Label htmlFor="ranges">Ranges (e.g. 1-3, 5, 7-9)</Label>
-              <Input id="ranges" value={ranges} onChange={(e) => setRanges(e.target.value)} className="mt-1.5" />
-              <p className="mt-1 text-xs text-muted-foreground">Each range becomes its own PDF file.</p>
-            </div>
-          )}
-
-          {thumbs.length > 0 ? (
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
-              {thumbs.map((src, i) => {
-                const idx = i + 1;
-                const isSel = selected.has(idx);
-                return (
-                  <button
-                    key={i}
-                    onClick={() => mode === "extract" && toggle(idx)}
-                    className={cn(
-                      "relative overflow-hidden rounded-xl border-2 bg-card shadow-card transition-smooth",
-                      mode === "extract" && "cursor-pointer hover:-translate-y-0.5",
-                      isSel && mode === "extract" ? "border-primary ring-2 ring-primary/30" : "border-border"
-                    )}
-                    type="button"
-                  >
-                    <div className="aspect-[3/4] bg-secondary">
-                      <img src={src} alt={`Page ${idx}`} className="h-full w-full object-contain" />
-                    </div>
-                    <div className="px-2 py-1 text-xs font-semibold text-foreground">Page {idx}</div>
-                    {isSel && mode === "extract" && (
-                      <span className="absolute right-1.5 top-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                        ✓
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <Label htmlFor="ranges">Page ranges</Label>
+              <Input id="ranges" value={ranges} onChange={(e) => setRanges(e.target.value)} placeholder="e.g. 1-3, 4, 5-9" className="mt-1.5" />
+              <p className="mt-1 text-xs text-muted-foreground">Each range becomes its own PDF. This document has {plural(input.pages ?? 0, "page")}.</p>
             </div>
           ) : (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card p-8 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" /> Loading pages...
-            </div>
+            <p className="text-sm text-muted-foreground">You will get {plural(input.pages ?? 0, "file")}, one per page.</p>
           )}
-
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <Button variant="ghost" onClick={() => { setFile(null); setBytes(null); setThumbs([]); setSelected(new Set()); }} disabled={busy}>
-              Choose another file
-            </Button>
-            <Button variant="hero" size="lg" onClick={split} disabled={busy || !thumbs.length}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              {busy ? "Splitting..." : "Split & download"}
-            </Button>
-          </div>
+          <PageGrid
+            file={input.file}
+            count={input.pages ?? 0}
+            tile={(page, _i, doc) => (
+              <div key={page} className="overflow-hidden rounded-xl border border-border bg-card">
+                <PageThumb doc={doc} page={page} />
+                <div className="px-2 py-1 text-xs font-semibold text-foreground">Page {page}</div>
+              </div>
+            )}
+          />
         </>
       )}
-    </div>
+    </ToolShell>
   );
 };
 

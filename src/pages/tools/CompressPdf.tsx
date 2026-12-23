@@ -1,131 +1,76 @@
 import { useState } from "react";
-import { PDFDocument } from "pdf-lib";
-import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { Download, Loader2 } from "lucide-react";
-import FileDropzone from "@/components/FileDropzone";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { toast } from "@/hooks/use-toast";
+import ToolShell from "@/components/tool/ToolShell";
+import { ACCEPT } from "@/lib/pdf/accept";
+import { runPdfJob } from "@/lib/pdf/client";
+import { formatBytes } from "@/lib/pdf/files";
+import { bytesOf, jobOpts, pdfOut, plural, stem } from "@/lib/pdf/tool-helpers";
+import { cn } from "@/lib/utils";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+type Mode = "lossless" | "balanced" | "strong";
 
-type Quality = "low" | "medium" | "high";
-const SCALE: Record<Quality, number> = { low: 1.0, medium: 1.4, high: 2.0 };
-const JPEG_Q: Record<Quality, number> = { low: 0.55, medium: 0.72, high: 0.85 };
+const MODES: { value: Mode; name: string; text: string }[] = [
+  { value: "lossless", name: "Lossless", text: "Nothing visible changes. The file's structure is repacked more tightly." },
+  { value: "balanced", name: "Balanced", text: "Also reduces photos to a good screen quality. Text stays sharp and selectable." },
+  { value: "strong", name: "Strong", text: "Reduces photos further for the smallest file. Text stays sharp and selectable." },
+];
 
 const CompressPdf = () => {
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [quality, setQuality] = useState<Quality>("medium");
-  const [result, setResult] = useState<{ url: string; size: number; orig: number } | null>(null);
-
-  const compress = async (f: File) => {
-    setBusy(true);
-    setResult(null);
-    try {
-      const buf = new Uint8Array(await f.arrayBuffer());
-      const pdf = await pdfjsLib.getDocument({ data: buf.slice() }).promise;
-      const out = await PDFDocument.create();
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: SCALE[quality] });
-        const canvas = document.createElement("canvas");
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext("2d")!;
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-        const dataUrl = canvas.toDataURL("image/jpeg", JPEG_Q[quality]);
-        const jpgBytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
-        const img = await out.embedJpg(jpgBytes);
-        const p = out.addPage([viewport.width, viewport.height]);
-        p.drawImage(img, { x: 0, y: 0, width: viewport.width, height: viewport.height });
-      }
-      const data = await out.save();
-      const blob = new Blob([data as BlobPart], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      setResult({ url, size: blob.size, orig: f.size });
-      toast({ title: "Compressed", description: `${(blob.size / 1024).toFixed(0)} KB ready.` });
-    } catch (e) {
-      console.error(e);
-      toast({ title: "Compression failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleFiles = (files: File[]) => {
-    const f = files[0];
-    if (!f) return;
-    setFile(f);
-    compress(f);
-  };
-
-  const download = () => {
-    if (!result || !file) return;
-    const a = document.createElement("a");
-    a.href = result.url;
-    a.download = file.name.replace(/\.pdf$/i, "") + "-compressed.pdf";
-    a.click();
-  };
-
-  const reduction = result ? Math.max(0, Math.round((1 - result.size / result.orig) * 100)) : 0;
-
+  const [mode, setMode] = useState<Mode>("balanced");
   return (
-    <div className="space-y-6">
-      {!file && (
-        <>
-          <div className="space-y-3">
-            <Label>Compression level</Label>
-            <div className="flex flex-wrap gap-2">
-              {(["low", "medium", "high"] as Quality[]).map((q) => (
-                <Button key={q} variant={quality === q ? "hero" : "soft"} size="sm" onClick={() => setQuality(q)}>
-                  {q === "low" ? "Strong (smallest)" : q === "medium" ? "Recommended" : "Less compression"}
-                </Button>
-              ))}
-            </div>
+    <ToolShell
+      accept={ACCEPT.pdf}
+      dropLabel="Select a PDF to compress"
+      dropHint="Choose lossless or lossy compression. Text is never turned into images."
+      actionLabel="Compress PDF"
+      notice="How much a PDF shrinks depends on what is inside it. Files made mostly of text, or already optimised, may not get smaller — in that case you are told so and no file is produced."
+      run={async ([input], ctx) => {
+        const res = await runPdfJob("compress", { file: await bytesOf(input.file), mode }, jobOpts(ctx));
+        const info = res.info!;
+        const sizes = { before: info.before as number, after: info.after as number };
+        if (info.noGain) {
+          return {
+            files: [],
+            title: "This PDF is already as small as we can make it",
+            detail: (
+              <>
+                {mode === "lossless" ? "Lossless compression" : "Compression"} did not produce a smaller file than your original ({formatBytes(sizes.before)}), so nothing was saved.
+                {mode === "lossless" && " Try Balanced or Strong if the document contains photos."}
+              </>
+            ),
+          };
+        }
+        const notes: string[] = [];
+        if (mode !== "lossless") {
+          if (info.imagesRecompressed) notes.push(`${plural(info.imagesRecompressed, "photo")} reduced in size and quality.`);
+          if (info.imagesConverted) notes.push("Images that were stored without loss were converted to JPEG.");
+          if (!info.imageStepSupported) notes.push("Your browser could not resize the photos, so they keep their original resolution.");
+          if (!notes.length) notes.push("This PDF has no photos that could be reduced, so only lossless optimisation was applied.");
+          notes.push("Text and drawings are unchanged.");
+        }
+        return { files: [pdfOut(res.files[0], `${stem(input.file)}-compressed.pdf`)], title: "PDF compressed", detail: notes.join(" ") || "No visible change to the document.", sizes };
+      }}
+    >
+      {() => (
+        <fieldset>
+          <legend className="text-sm font-medium text-foreground">Compression</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {MODES.map((m) => (
+              <label
+                key={m.value}
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-3 transition-smooth focus-within:ring-2 focus-within:ring-ring",
+                  mode === m.value ? "border-primary bg-accent/50" : "border-border hover:border-primary/40",
+                )}
+              >
+                <input type="radio" name="compress-mode" value={m.value} checked={mode === m.value} onChange={() => setMode(m.value)} className="sr-only" />
+                <span className="block text-sm font-semibold text-foreground">{m.name}</span>
+                <span className="mt-1 block text-xs leading-snug text-muted-foreground">{m.text}</span>
+              </label>
+            ))}
           </div>
-          <FileDropzone onFiles={handleFiles} accept={{ "application/pdf": [".pdf"] }} multiple={false}
-            label="Select a PDF to compress" hint="Pages are re-rendered as JPEGs to shrink the file." />
-        </>
+        </fieldset>
       )}
-
-      {file && (
-        <div className="rounded-3xl border border-border bg-card p-8 text-center shadow-card">
-          {busy && (
-            <div className="flex flex-col items-center gap-3 text-muted-foreground">
-              <Loader2 className="h-8 w-8 animate-spin text-primary-deep" />
-              Compressing {file.name}...
-            </div>
-          )}
-          {result && !busy && (
-            <>
-              <p className="text-sm text-muted-foreground">{file.name}</p>
-              <div className="my-4 flex items-center justify-center gap-4">
-                <div>
-                  <p className="text-xs text-muted-foreground">Original</p>
-                  <p className="font-display text-xl font-bold">{(result.orig / 1024).toFixed(0)} KB</p>
-                </div>
-                <div className="text-3xl text-muted-foreground">→</div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Compressed</p>
-                  <p className="font-display text-xl font-bold text-primary-deep">{(result.size / 1024).toFixed(0)} KB</p>
-                </div>
-              </div>
-              <p className="mb-5 inline-block rounded-full bg-success/15 px-3 py-1 text-sm font-semibold text-success">
-                {reduction}% smaller
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button variant="ghost" onClick={() => { setFile(null); setResult(null); }}>Choose another</Button>
-                <Button variant="hero" size="lg" onClick={download}>
-                  <Download className="h-4 w-4" /> Download compressed
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+    </ToolShell>
   );
 };
 

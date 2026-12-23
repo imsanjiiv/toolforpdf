@@ -1,16 +1,16 @@
 import { Link, NavLink } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import appIcon from "@/assets/app-icon.png";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const nav = [
   { to: "/", label: "Home" },
   { to: "/tools/merge-pdf", label: "Merge PDF" },
+  { to: "/tools/compress-pdf", label: "Compress PDF" },
   { to: "/tools/jpg-to-pdf", label: "JPG to PDF" },
   { to: "/tools/pdf-to-jpg", label: "PDF to JPG" },
-  { to: "/#all-tools", label: "All Tools" },
 ];
 
 const Header = () => {
@@ -27,9 +27,7 @@ const Header = () => {
           <span className="flex items-baseline gap-1">
             <span className="text-foreground">TOOL</span>
             <span className="text-sm font-semibold text-muted-foreground md:text-base">FOR</span>
-            <span className="bg-gradient-to-r from-primary-deep to-primary bg-clip-text text-transparent">
-              PDF
-            </span>
+            <span className="text-primary-deep">PDF</span>
           </span>
         </Link>
 
@@ -51,6 +49,8 @@ const Header = () => {
           ))}
         </nav>
 
+        <div className="flex items-center gap-1">
+        <ThemeToggle />
         <button
           className="grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
           onClick={() => setOpen((v) => !v)}
@@ -58,6 +58,7 @@ const Header = () => {
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
+        </div>
       </div>
 
       {open && (
@@ -73,11 +74,6 @@ const Header = () => {
                 {n.label}
               </Link>
             ))}
-            <Button asChild variant="hero" size="sm" className="mt-2">
-              <Link to="/#all-tools" onClick={() => setOpen(false)}>
-                Get started
-              </Link>
-            </Button>
           </nav>
         </div>
       )}

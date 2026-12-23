@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { degrees, rgb, StandardFonts } from "pdf-lib";
 import * as pdfjsLib from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { ACCEPT, rejectReason } from "@/lib/pdf/accept";
+import { PdfError } from "@/lib/pdf/errors";
+import { downloadBlob, baseName } from "@/lib/pdf/files";
+import { geometry, loadForEdit } from "@/lib/pdf/layout";
+import { openPdf } from "@/lib/pdf/render";
 import {
   Download, Loader2, Trash2, Type, Highlighter, Image as ImageIcon,
   PenTool, Undo2, MousePointer2, Square, Circle, Minus, ArrowRight,
@@ -14,7 +18,6 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 
 type Tool =
   | "select" | "text" | "edit-text" | "highlight" | "rect" | "ellipse"
@@ -119,10 +122,21 @@ const EditPdf = () => {
   const handleFiles = async (files: File[]) => {
     const f = files[0];
     if (!f) return;
-    setFile(f);
+    const reason = await rejectReason(f, ACCEPT.pdf);
+    if (reason) {
+      toast({ title: "File not added", description: `${f.name} ${reason}.`, variant: "destructive" });
+      return;
+    }
     const buf = new Uint8Array(await f.arrayBuffer());
+    let pdf;
+    try {
+      pdf = await openPdf(buf.slice());
+    } catch (e: any) {
+      toast({ title: "This PDF cannot be opened", description: e?.message, variant: "destructive" });
+      return;
+    }
+    setFile(f);
     setBytes(buf);
-    const pdf = await pdfjsLib.getDocument({ data: buf.slice() }).promise;
     const out: { url: string; w: number; h: number }[] = [];
     const allText: PageTextEntry[] = [];
     for (let i = 1; i <= pdf.numPages; i++) {
@@ -155,8 +169,11 @@ const EditPdf = () => {
             fontSize: fontHeight / 1.4,
           });
         }
-      } catch {}
+      } catch {
+        // A page whose text cannot be read simply has no editable text.
+      }
     }
+    await pdf.destroy();
     setThumbs(out);
     setPageTexts(allText);
     setActivePage(0);
@@ -387,115 +404,87 @@ const EditPdf = () => {
   const undo = () => setItems((p) => p.slice(0, -1));
 
   const save = async () => {
-    if (!bytes || !file) return;
+    if (!bytes || !file || busy) return;
     setBusy(true);
     try {
-      const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const pdf = await loadForEdit(bytes);
       const font = await pdf.embedFont(StandardFonts.Helvetica);
       const pages = pdf.getPages();
 
       for (const item of items) {
         const page = pages[item.page];
         if (!page) continue;
-        const { width: pw, height: ph } = page.getSize();
+        // Items are stored as fractions of the page as displayed. Map them through the page's
+        // rotation and crop box so they land where they were placed, also on rotated pages.
+        const g = geometry(page);
+        const pt = (xr: number, yr: number) => g.toPage(xr * g.vw, (1 - yr) * g.vh);
+        const box = (xr: number, yr: number, wr: number, hr: number) => {
+          const a = pt(xr, yr + hr);
+          const b = pt(xr + wr, yr);
+          return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+        };
 
         if (item.type === "text") {
           const c = hexToRgb(item.color);
-          page.drawText(item.text, {
-            x: item.xRatio * pw,
-            y: ph - item.yRatio * ph - item.size,
-            size: item.size,
-            font,
-            color: rgb(c.r, c.g, c.b),
-          });
+          const o = g.toPage(item.xRatio * g.vw, (1 - item.yRatio) * g.vh - item.size);
+          try {
+            font.encodeText(item.text);
+          } catch {
+            throw new PdfError("invalid-input", `“${item.text.slice(0, 30)}” contains characters the built-in font cannot draw. Use Latin letters, digits and common punctuation.`);
+          }
+          page.drawText(item.text, { x: o.x, y: o.y, size: item.size, font, color: rgb(c.r, c.g, c.b), rotate: degrees(g.upright) });
         } else if (item.type === "highlight" || item.type === "rect" || item.type === "whiteout") {
           const c = hexToRgb(item.color);
-          page.drawRectangle({
-            x: item.xRatio * pw,
-            y: ph - (item.yRatio + item.hRatio) * ph,
-            width: item.wRatio * pw,
-            height: item.hRatio * ph,
-            color: rgb(c.r, c.g, c.b),
-            opacity: item.opacity,
-          });
+          page.drawRectangle({ ...box(item.xRatio, item.yRatio, item.wRatio, item.hRatio), color: rgb(c.r, c.g, c.b), opacity: item.opacity });
         } else if (item.type === "ellipse") {
           const c = hexToRgb(item.color);
-          page.drawEllipse({
-            x: (item.xRatio + item.wRatio / 2) * pw,
-            y: ph - (item.yRatio + item.hRatio / 2) * ph,
-            xScale: (item.wRatio * pw) / 2,
-            yScale: (item.hRatio * ph) / 2,
-            borderColor: rgb(c.r, c.g, c.b),
-            borderWidth: 2,
-          });
+          const b = box(item.xRatio, item.yRatio, item.wRatio, item.hRatio);
+          page.drawEllipse({ x: b.x + b.width / 2, y: b.y + b.height / 2, xScale: b.width / 2, yScale: b.height / 2, borderColor: rgb(c.r, c.g, c.b), borderWidth: 2 });
         } else if (item.type === "line" || item.type === "arrow") {
           const c = hexToRgb(item.color);
-          const sx = item.x1Ratio * pw, sy = ph - item.y1Ratio * ph;
-          const ex = item.x2Ratio * pw, ey = ph - item.y2Ratio * ph;
-          page.drawLine({
-            start: { x: sx, y: sy },
-            end: { x: ex, y: ey },
-            thickness: item.width,
-            color: rgb(c.r, c.g, c.b),
-          });
+          const s0 = pt(item.x1Ratio, item.y1Ratio);
+          const e0 = pt(item.x2Ratio, item.y2Ratio);
+          const sx = s0.x, sy = s0.y, ex = e0.x, ey = e0.y;
+          page.drawLine({ start: s0, end: e0, thickness: item.width, color: rgb(c.r, c.g, c.b) });
           if (item.type === "arrow") {
             const angle = Math.atan2(ey - sy, ex - sx);
             const len = 10 + item.width * 2;
-            page.drawLine({
-              start: { x: ex, y: ey },
-              end: { x: ex - len * Math.cos(angle - Math.PI / 6), y: ey - len * Math.sin(angle - Math.PI / 6) },
-              thickness: item.width,
-              color: rgb(c.r, c.g, c.b),
-            });
-            page.drawLine({
-              start: { x: ex, y: ey },
-              end: { x: ex - len * Math.cos(angle + Math.PI / 6), y: ey - len * Math.sin(angle + Math.PI / 6) },
-              thickness: item.width,
-              color: rgb(c.r, c.g, c.b),
-            });
+            for (const d of [-Math.PI / 6, Math.PI / 6]) {
+              page.drawLine({
+                start: e0,
+                end: { x: ex - len * Math.cos(angle + d), y: ey - len * Math.sin(angle + d) },
+                thickness: item.width,
+                color: rgb(c.r, c.g, c.b),
+              });
+            }
           }
         } else if (item.type === "image") {
           const bin = Uint8Array.from(atob(item.dataUrl.split(",")[1]), (ch) => ch.charCodeAt(0));
           const img = item.mime === "image/png" ? await pdf.embedPng(bin) : await pdf.embedJpg(bin);
-          page.drawImage(img, {
-            x: item.xRatio * pw,
-            y: ph - (item.yRatio + item.hRatio) * ph,
-            width: item.wRatio * pw,
-            height: item.hRatio * ph,
-          });
+          const o = g.toPage(item.xRatio * g.vw, (1 - item.yRatio - item.hRatio) * g.vh);
+          page.drawImage(img, { x: o.x, y: o.y, width: item.wRatio * g.vw, height: item.hRatio * g.vh, rotate: degrees(g.upright) });
         } else if (item.type === "draw") {
           if (item.points.length < 2) continue;
           const c = hexToRgb(item.color);
           for (let i = 1; i < item.points.length; i++) {
             const a = item.points[i - 1];
             const b = item.points[i];
-            page.drawLine({
-              start: { x: a.x * pw, y: ph - a.y * ph },
-              end: { x: b.x * pw, y: ph - b.y * ph },
-              thickness: item.width,
-              color: rgb(c.r, c.g, c.b),
-            });
+            page.drawLine({ start: pt(a.x, a.y), end: pt(b.x, b.y), thickness: item.width, color: rgb(c.r, c.g, c.b) });
           }
         }
       }
       const data = await pdf.save();
-      const blob = new Blob([data as BlobPart], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name.replace(/\.pdf$/i, "") + "-edited.pdf";
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([data as BlobPart], { type: "application/pdf" }), `${baseName(file.name)}-edited.pdf`);
       toast({ title: "Saved", description: "Edited PDF downloaded." });
     } catch (e) {
-      console.error(e);
-      toast({ title: "Save failed", variant: "destructive" });
+      const known = e instanceof PdfError;
+      if (!known) console.error(e);
+      toast({ title: "Save failed", description: known ? e.message : "The PDF could not be saved. Try Repair PDF on the original first.", variant: "destructive" });
     } finally {
       setBusy(false);
     }
   };
 
-  useEffect(() => () => thumbs.forEach((t) => URL.revokeObjectURL(t.url)), []);
 
   const pageItems = items.filter((i) => i.page === activePage);
   const current = thumbs[activePage];
