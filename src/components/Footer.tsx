@@ -33,7 +33,7 @@ const Footer = () => (
     <div className="container py-10">
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Logo />
+          <Logo size="large" />
           <p className="mt-3 text-sm text-muted-foreground">Your PDFs. Simplified.</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {socials.map(({ Icon, href, label }) => (
