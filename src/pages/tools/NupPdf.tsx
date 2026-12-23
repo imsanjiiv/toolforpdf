@@ -27,10 +27,10 @@ const NupPdf = () => {
           <Select value={layout} onValueChange={setLayout}>
             <SelectTrigger id="nup-layout" className="mt-1.5"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="2">2 — side by side (landscape)</SelectItem>
-              <SelectItem value="4">4 — 2 × 2 (portrait)</SelectItem>
-              <SelectItem value="6">6 — 3 × 2 (landscape)</SelectItem>
-              <SelectItem value="9">9 — 3 × 3 (portrait)</SelectItem>
+              <SelectItem value="2">2, side by side (landscape)</SelectItem>
+              <SelectItem value="4">4, 2 × 2 (portrait)</SelectItem>
+              <SelectItem value="6">6, 3 × 2 (landscape)</SelectItem>
+              <SelectItem value="9">9, 3 × 3 (portrait)</SelectItem>
             </SelectContent>
           </Select>
         </div>

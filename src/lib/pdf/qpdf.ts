@@ -85,7 +85,7 @@ export function qrun(q: Qpdf, args: string[], onLine?: (line: string) => void): 
   if (/invalid password/i.test(text)) {
     throw new PdfError("invalid-password", "That password is not correct for this PDF.");
   }
-  throw new PdfError("damaged", "This file could not be read as a PDF. It may be damaged — try Repair PDF.");
+  throw new PdfError("damaged", "This file could not be read as a PDF. It may be damaged, try Repair PDF.");
 }
 
 /** True when the file carries any PDF encryption, with or without an opening password. */

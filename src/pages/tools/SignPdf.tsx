@@ -92,7 +92,7 @@ const SignPdf = () => {
           <Pad input={input} onChange={setPng} />
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <Label htmlFor="sign-page">Page (1–{input.pages ?? 1})</Label>
+              <Label htmlFor="sign-page">Page (1 to {input.pages ?? 1})</Label>
               <Input id="sign-page" type="number" min={1} max={input.pages ?? 1} value={page} onChange={(e) => setPage(Number(e.target.value))} className="mt-1.5" />
             </div>
             <div>

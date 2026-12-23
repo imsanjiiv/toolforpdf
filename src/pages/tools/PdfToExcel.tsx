@@ -44,7 +44,7 @@ const PdfToExcel = () => (
     dropLabel="Select a PDF to convert to Excel"
     dropHint="Each page becomes a worksheet."
     actionLabel="Convert to Excel"
-    notice="Rows and columns are worked out from where the text sits on the page. Clean tables convert well; merged cells, multi-line cells and tables without clear gaps may need tidying up. Scanned PDFs have no text to place in cells — use PDF to Word with text recognition for those."
+    notice="Rows and columns are worked out from where the text sits on the page. Clean tables convert well; merged cells, multi-line cells and tables without clear gaps may need tidying up. Scanned PDFs have no text to place in cells, use PDF to Word with text recognition for those."
     run={async ([input], ctx) => {
       const XLSX = await import("xlsx");
       const wb = XLSX.utils.book_new();

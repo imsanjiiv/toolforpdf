@@ -10,7 +10,7 @@ const PdfToPowerPoint = () => (
     dropLabel="Select a PDF to convert to PowerPoint"
     dropHint="Every page becomes one slide."
     actionLabel="Convert to PowerPoint"
-    notice="Each slide is a picture of the page, so the deck looks exactly like the PDF — but the text on the slides cannot be edited in PowerPoint. A PDF does not contain the information needed to rebuild editable slides reliably."
+    notice="Each slide is a picture of the page, so the deck looks exactly like the PDF, but the text on the slides cannot be edited in PowerPoint. A PDF does not contain the information needed to rebuild editable slides reliably."
     run={async ([input], ctx) => {
       const { default: PptxGenJS } = await import("pptxgenjs");
       const pptx = new PptxGenJS();

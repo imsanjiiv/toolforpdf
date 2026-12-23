@@ -35,9 +35,9 @@ const PdfToJpg = () => {
           <Select value={dpi} onValueChange={setDpi}>
             <SelectTrigger id="img-dpi" className="mt-1.5"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="96">Screen — 96 dpi (smallest files)</SelectItem>
-              <SelectItem value="150">Standard — 150 dpi</SelectItem>
-              <SelectItem value="300">Print — 300 dpi (largest files)</SelectItem>
+              <SelectItem value="96">Screen, 96 dpi (smallest files)</SelectItem>
+              <SelectItem value="150">Standard, 150 dpi</SelectItem>
+              <SelectItem value="300">Print, 300 dpi (largest files)</SelectItem>
             </SelectContent>
           </Select>
         </div>

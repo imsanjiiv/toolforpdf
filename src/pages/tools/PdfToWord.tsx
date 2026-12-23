@@ -87,7 +87,7 @@ const PdfToWord = () => {
           files: [{ name: `${stem(input.file)}.docx`, blob }],
           title: "Word document ready",
           detail: recognised
-            ? `Text recognised on ${plural(recognised, "scanned page")}. Recognition is not perfect — check the result against the original.`
+            ? `Text recognised on ${plural(recognised, "scanned page")}. Recognition is not perfect, check the result against the original.`
             : `Text taken from ${plural(withText, "page")}.`,
         };
       }}

@@ -326,7 +326,7 @@ const CropPdf = () => {
       dropHint="Drag the handles on the preview to trim the margins."
       actionLabel="Crop PDF"
       canRun={!!config}
-      notice="Cropping changes the visible area of each page. The trimmed content is hidden, not deleted from the file — do not use cropping to remove confidential information."
+      notice="Cropping changes the visible area of each page. The trimmed content is hidden, not deleted from the file, do not use cropping to remove confidential information."
       run={async ([input], ctx) => {
         const c = config!;
         const margins = c.applyToAll ? [c.m] : Array.from({ length: input.pages ?? 1 }, (_, i) => c.perPage[i] ?? c.m);

@@ -27,7 +27,7 @@ export async function openPdf(source: Blob | Uint8Array, password?: string): Pro
     if (e?.name === "PasswordException") {
       throw new PdfError("encrypted", "This PDF is password protected. Remove the password with Unlock PDF first.");
     }
-    throw new PdfError("damaged", "This file could not be read as a PDF. It may be damaged — try Repair PDF.");
+    throw new PdfError("damaged", "This file could not be read as a PDF. It may be damaged, try Repair PDF.");
   }
 }
 

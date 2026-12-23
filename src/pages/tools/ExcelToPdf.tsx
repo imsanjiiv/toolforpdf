@@ -108,7 +108,7 @@ const ExcelToPdf = () => (
       }
       return {
         files: [{ name: `${stem(input.file)}.pdf`, blob: pdf.output("blob") as Blob }],
-        title: `PDF ready — ${plural(pdf.getNumberOfPages(), "page")}`,
+        title: `PDF ready, ${plural(pdf.getNumberOfPages(), "page")}`,
         detail: `${plural(sheets.length, "worksheet")} converted${images ? `; ${images} saved as images because of non-Latin text` : ""}.`,
       };
     }}

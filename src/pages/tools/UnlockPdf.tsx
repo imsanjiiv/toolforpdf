@@ -16,7 +16,7 @@ const UnlockPdf = () => {
       dropHint="Enter the document's password to save a copy without it."
       actionLabel="Unlock PDF"
       canRun={password.length > 0}
-      notice="You need the document's own password. This tool does not guess, bypass or crack passwords — it only removes protection from files you are authorised to open."
+      notice="You need the document's own password. This tool does not guess, bypass or crack passwords, it only removes protection from files you are authorised to open."
       run={async ([input], ctx) => {
         const res = await runPdfJob("unlock", { file: await bytesOf(input.file), password }, jobOpts(ctx));
         setPassword("");

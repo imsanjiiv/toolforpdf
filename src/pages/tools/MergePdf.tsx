@@ -9,7 +9,7 @@ const MergePdf = () => (
     multiple
     minFiles={2}
     dropLabel="Select PDF files to merge"
-    dropHint="Drop several PDFs. They are joined in the order shown — you can reorder them."
+    dropHint="Drop several PDFs. They are joined in the order shown, you can reorder them."
     actionLabel="Merge PDFs"
     notice="Pages keep their original size, orientation and quality. Bookmarks from the source files are not carried into the merged file."
     run={async (inputs, ctx) => {

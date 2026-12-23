@@ -15,7 +15,7 @@ const JpgToPdf = () => {
       dropLabel="Select JPG or PNG images"
       dropHint="Each image becomes one page, in the order shown."
       actionLabel="Convert to PDF"
-      notice="Images are placed in the PDF exactly as they are — they are not recompressed, so no quality is lost. Photos taken sideways on a phone are turned upright."
+      notice="Images are placed in the PDF exactly as they are, they are not recompressed, so no quality is lost. Photos taken sideways on a phone are turned upright."
       run={async (inputs, ctx) => {
         const images = await Promise.all(inputs.map((i) => bytesOf(i.file)));
         const res = await runPdfJob("imagesToPdf", { images, page, margin: 24 }, jobOpts(ctx));

@@ -66,7 +66,7 @@ const ToolShell = ({
     try {
       const { info } = await runPdfJob("inspect", { file: new Uint8Array(await input.file.arrayBuffer()) });
       if (info?.encrypted && !allowLocked) {
-        patch(input.id, { status: "error", locked: true, problem: "Password protected — remove the password first." });
+        patch(input.id, { status: "error", locked: true, problem: "Password protected, remove the password first." });
       } else {
         patch(input.id, { status: "ready", pages: info?.pages, locked: !!info?.encrypted });
       }

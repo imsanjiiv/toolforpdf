@@ -26,7 +26,7 @@ const HtmlToPdf = () => {
       const res = await htmlToPdf(html, ctx, { mode });
       return {
         files: [{ name: `${baseName(name)}.pdf`, blob: res.blob }],
-        title: `PDF ready — ${plural(res.pages, "page")}`,
+        title: `PDF ready, ${plural(res.pages, "page")}`,
         detail: res.mode === "text" ? "Text in the PDF is selectable and searchable." : "Pages were saved as images, so the text is not selectable.",
       };
     });

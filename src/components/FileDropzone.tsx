@@ -47,14 +47,14 @@ const FileDropzone = ({ onFiles, accept, multiple = true, label, hint, formats, 
       </p>
       {!compact && (
         <>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">{hint ?? "Your files stay on your device — nothing is uploaded."}</p>
+          <p className="mt-1 max-w-md text-sm text-muted-foreground">{hint ?? "Your files stay on your device, nothing is uploaded."}</p>
           <span className="mt-5 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card">
             {multiple ? "Choose files" : "Choose file"}
           </span>
           <p className="mt-3 text-xs text-muted-foreground">or drag and drop {multiple ? "them" : "it"} here</p>
           <p className="mt-4 max-w-md text-xs text-muted-foreground" data-testid="dropzone-info">
             {formats && <>Accepted: <span className="font-semibold text-foreground">{formats}</span> · </>}
-            No fixed size limit — very large files depend on your device's memory.
+            No fixed size limit, very large files depend on your device's memory.
           </p>
         </>
       )}

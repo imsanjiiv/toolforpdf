@@ -25,7 +25,7 @@ const ProtectPdf = () => {
       dropHint="The result is a standard password-protected PDF that opens in any PDF reader."
       actionLabel="Protect PDF"
       canRun={password.length >= MIN && password === confirm}
-      notice="The PDF is encrypted with AES-256, the strongest encryption the PDF standard defines. There is no way to recover a forgotten password — keep it somewhere safe. A short or guessable password can still be guessed, so choose a long one."
+      notice="The PDF is encrypted with AES-256, the strongest encryption the PDF standard defines. There is no way to recover a forgotten password, keep it somewhere safe. A short or guessable password can still be guessed, so choose a long one."
       run={async ([input], ctx) => {
         const res = await runPdfJob("protect", { file: await bytesOf(input.file), password }, jobOpts(ctx));
         setPassword("");

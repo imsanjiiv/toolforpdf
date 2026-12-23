@@ -44,7 +44,7 @@ const PageNumbersPdf = () => {
               </Select>
             </div>
             <div>
-              <Label htmlFor="pn-size">Font size (6–72)</Label>
+              <Label htmlFor="pn-size">Font size (6 to 72)</Label>
               <Input id="pn-size" type="number" min={6} max={72} value={size} onChange={(e) => setSize(Number(e.target.value))} className="mt-1.5" />
             </div>
             <div>

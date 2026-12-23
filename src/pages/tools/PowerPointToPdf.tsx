@@ -39,7 +39,7 @@ const PowerPointToPdf = () => (
     dropLabel="Select a PowerPoint file (.pptx)"
     dropHint="The text of every slide is written to a PDF page of the same shape."
     actionLabel="Convert to PDF"
-    notice="Only the text of the slides is converted — titles and bullet points, in order. Pictures, backgrounds, charts, animations and the original positioning are not reproduced. For a PDF that looks exactly like your slides, use PowerPoint's own “Save as PDF”. The old .ppt format is not supported."
+    notice="Only the text of the slides is converted, titles and bullet points, in order. Pictures, backgrounds, charts, animations and the original positioning are not reproduced. For a PDF that looks exactly like your slides, use PowerPoint's own “Save as PDF”. The old .ppt format is not supported."
     run={async ([input], ctx) => {
       ctx.progress(null, "Reading the presentation");
       const { default: JSZip } = await import("jszip");
@@ -63,7 +63,7 @@ const PowerPointToPdf = () => (
 
       const slides: Para[][] = [];
       for (const n of names) slides.push(readSlide(await zip.file(n)!.async("string")));
-      if (!slides.some((s) => s.length)) throw new PdfError("no-text", "These slides contain no text — only pictures or drawings, which this converter does not reproduce.");
+      if (!slides.some((s) => s.length)) throw new PdfError("no-text", "These slides contain no text, only pictures or drawings, which this converter does not reproduce.");
 
       const orientation = W > H ? "landscape" : "portrait";
       const pdf = new jsPDF({ unit: "pt", format: [W, H], orientation, compress: true });
@@ -106,7 +106,7 @@ const PowerPointToPdf = () => (
       }
       return {
         files: [{ name: `${stem(input.file)}.pdf`, blob: pdf.output("blob") as Blob }],
-        title: `PDF ready — ${plural(slides.length, "slide")}`,
+        title: `PDF ready, ${plural(slides.length, "slide")}`,
         detail: latin ? "Slide text only; pictures and layout are not included." : "Slide text only, saved as page images because of non-Latin characters.",
       };
     }}

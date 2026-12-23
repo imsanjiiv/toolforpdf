@@ -12,7 +12,7 @@ export async function loadForEdit(bytes: Uint8Array): Promise<PDFDocument> {
     if (/encrypt/i.test(String(e?.message))) {
       throw new PdfError("encrypted", "This PDF is password protected. Remove the password with Unlock PDF first.");
     }
-    throw new PdfError("damaged", "This file could not be read as a PDF. It may be damaged — try Repair PDF.");
+    throw new PdfError("damaged", "This file could not be read as a PDF. It may be damaged, try Repair PDF.");
   }
 }
 

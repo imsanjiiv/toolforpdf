@@ -22,7 +22,7 @@ const CompressPdf = () => {
       dropLabel="Select a PDF to compress"
       dropHint="Choose lossless or lossy compression. Text is never turned into images."
       actionLabel="Compress PDF"
-      notice="How much a PDF shrinks depends on what is inside it. Files made mostly of text, or already optimised, may not get smaller — in that case you are told so and no file is produced."
+      notice="How much a PDF shrinks depends on what is inside it. Files made mostly of text, or already optimised, may not get smaller, in that case you are told so and no file is produced."
       run={async ([input], ctx) => {
         const res = await runPdfJob("compress", { file: await bytesOf(input.file), mode }, jobOpts(ctx));
         const info = res.info!;

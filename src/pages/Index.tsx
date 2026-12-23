@@ -115,7 +115,7 @@ const Index = () => {
               type="search"
               value={query}
               onChange={(e) => update("q", e.target.value)}
-              placeholder={`Search ${tools.length} tools — try “compress” or “word”`}
+              placeholder={`Search ${tools.length} tools, try “compress” or “word”`}
               aria-label="Search PDF tools"
               className="h-[52px] rounded-2xl border-border bg-card pl-12 pr-12 text-base shadow-card [&::-webkit-search-cancel-button]:hidden"
             />

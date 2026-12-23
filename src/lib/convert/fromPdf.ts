@@ -22,6 +22,6 @@ export async function eachPage(file: File, ctx: RunContext, label: string, visit
 }
 
 export const SCANNED_MSG =
-  "This PDF has no selectable text — it looks like a scan or a set of images, so there is nothing to convert as text.";
+  "This PDF has no selectable text, it looks like a scan or a set of images, so there is nothing to convert as text.";
 
 export const scannedError = () => new PdfError("no-text", SCANNED_MSG);

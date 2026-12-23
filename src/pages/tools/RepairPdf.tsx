@@ -10,7 +10,7 @@ const RepairPdf = () => (
     dropLabel="Select a damaged PDF"
     dropHint="The file's structure is rebuilt and every page that can still be read is recovered."
     actionLabel="Repair PDF"
-    notice="Repair fixes broken file structure — a damaged index, a file cut off during download, invalid entries. It cannot bring back content that is missing from the file."
+    notice="Repair fixes broken file structure, a damaged index, a file cut off during download, invalid entries. It cannot bring back content that is missing from the file."
     run={async ([input], ctx) => {
       const res = await runPdfJob("repair", { file: await bytesOf(input.file) }, jobOpts(ctx));
       const info = res.info!;
