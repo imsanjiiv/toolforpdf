@@ -13,3 +13,8 @@
 - Run the tools in Firefox and Safari (only Chromium was exercised).
 - Edit PDF: render pages on demand and exercise each drawing tool with a file.
 - OCR languages beyond English; selectable text for non-Latin conversions (needs an embedded Unicode font).
+
+## SEO improvements
+- [x] Check published metadata, crawling rules and sitemap coverage.
+- [x] Add app structured data, correct favicon and rendered page-specific metadata.
+- [x] Verify metadata on all 29 public pages, category canonical URLs and missing-page indexing hints.

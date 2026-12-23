@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import PageMetadata from "./components/PageMetadata";
 
 const ToolPage = lazy(() => import("./pages/ToolPage.tsx"));
 const Privacy = lazy(() => import("./pages/Privacy.tsx"));
@@ -30,6 +31,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <PageMetadata />
         <ScrollToTop />
         <Suspense fallback={null}>
         <Routes>
