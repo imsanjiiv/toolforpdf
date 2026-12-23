@@ -28,7 +28,7 @@ const toolColumns = [
 const linkClass = "text-sm text-muted-foreground transition-smooth hover:text-foreground";
 
 const Footer = () => (
-  <footer className="border-t border-border bg-card">
+  <footer className="dark border-t border-border bg-card text-foreground">
     <div className="container py-10">
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
