@@ -44,6 +44,14 @@
 
     /* One colour per tool category */
     --tool-icon-foreground: 0 0% 100%;
+    --tool-icon-blue: 217 85% 52%;
+    --tool-icon-coral: 12 82% 50%;
+    --tool-icon-violet: 272 72% 50%;
+    --tool-icon-emerald: 158 82% 32%;
+    --tool-icon-amber: 34 94% 40%;
+    --tool-icon-rose: 338 78% 47%;
+    --tool-icon-cyan: 190 90% 34%;
+    --tool-icon-indigo: 237 72% 56%;
     --tool-organize: 217 91% 55%;
     --tool-optimize: 160 84% 33%;
     --tool-convert-to: 24 95% 48%;

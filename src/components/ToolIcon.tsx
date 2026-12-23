@@ -1,4 +1,4 @@
-import type { Tool } from "@/lib/tools";
+import { tools, type Tool } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
 const formatLabels: Record<string, string> = {
@@ -14,15 +14,18 @@ const formatLabels: Record<string, string> = {
   "pdf-to-excel": "XLS",
 };
 
+const iconPalette = ["blue", "coral", "violet", "emerald", "amber", "rose", "cyan", "indigo"];
+
 /** A filled document, folded corner and action badge shared by every tool display. */
 const ToolIcon = ({ tool, className }: { tool: Tool; className?: string }) => {
   const Action = tool.icon;
   const format = formatLabels[tool.slug];
+  const colour = iconPalette[Math.max(0, tools.findIndex((item) => item.slug === tool.slug)) % iconPalette.length];
   return (
     <svg
       viewBox="0 0 56 56"
       className={cn("h-12 w-12 shrink-0", className)}
-      style={{ color: `hsl(var(--tool-${tool.category}))` }}
+      style={{ color: `hsl(var(--tool-icon-${colour}))` }}
       fill="none"
       aria-hidden="true"
       focusable="false"
