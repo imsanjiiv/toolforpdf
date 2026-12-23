@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseName, escapeHtml, formatBytes, savedPercent, sniffKind } from "@/lib/pdf/files";
 import { parsePageList, parseRangeGroups, toRangeString } from "@/lib/pdf/pages";
 import { isWinAnsi, sanitizeHtml } from "@/lib/convert/htmlPdf";
-import { relatedTools, searchTools, tools } from "@/lib/tools";
+import { homepageFilter, relatedTools, searchTools, tools } from "@/lib/tools";
 
 const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 
@@ -93,6 +93,19 @@ describe("tool search", () => {
 });
 
 describe("tool groups", () => {
+  it("the homepage defaults to Organize PDF instead of showing every tool", () => {
+    for (const value of [null, "all", "invalid"]) {
+      expect(homepageFilter(value)).toBe("organize");
+      expect(searchTools("", homepageFilter(value))).toHaveLength(7);
+    }
+  });
+  it("homepage tags only show tools belonging to the selected group", () => {
+    for (const category of ["organize", "optimize", "convert-to", "convert-from", "edit", "security"] as const) {
+      expect(homepageFilter(category)).toBe(category);
+      expect(searchTools("", homepageFilter(category))).toEqual(tools.filter((t) => t.category === category));
+    }
+    expect(homepageFilter("convert")).toBe("convert");
+  });
   it("the Convert PDF menu entry shows both converter categories and nothing else", () => {
     const found = searchTools("", "convert");
     expect(found).toHaveLength(10);

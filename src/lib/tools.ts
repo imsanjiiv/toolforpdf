@@ -81,6 +81,13 @@ export const toolColor: Record<string, string> = Object.fromEntries(tools.map((t
 /** A filter value: one category, both converter categories together, or everything. */
 export type ToolFilter = ToolCategory | "convert" | "all";
 
+/** The homepage always shows a selected group rather than the full catalogue. */
+export function homepageFilter(value: string | null): Exclude<ToolFilter, "all"> {
+  if (value === "convert") return value;
+  if (value && Object.prototype.hasOwnProperty.call(categoryLabel, value)) return value as ToolCategory;
+  return "organize";
+}
+
 export const inFilter = (t: Tool, filter: ToolFilter) =>
   filter === "all" || t.category === filter || (filter === "convert" && t.category.startsWith("convert"));
 

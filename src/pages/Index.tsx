@@ -8,10 +8,9 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { searchTools, tools, ToolFilter } from "@/lib/tools";
+import { homepageFilter, searchTools, tools, ToolFilter } from "@/lib/tools";
 
 const filters: { value: ToolFilter; label: string }[] = [
-  { value: "all", label: "All Tools" },
   { value: "organize", label: "Organize PDF" },
   { value: "convert-to", label: "Convert to PDF" },
   { value: "convert-from", label: "Convert from PDF" },
@@ -78,7 +77,7 @@ const Index = () => {
   const { hash, key } = useLocation();
   const query = params.get("q") ?? "";
   const requested = params.get("category");
-  const category: ToolFilter = requested === "convert" ? "convert" : (filters.find((f) => f.value === requested)?.value ?? "all");
+  const category = homepageFilter(requested);
   const visible = searchTools(query, category);
 
   const update = (name: string, value: string) =>
@@ -137,7 +136,8 @@ const Index = () => {
 
         {/* Tools */}
         <section id="all-tools" className="container scroll-mt-16 pb-14 pt-4 md:pb-16">
-          <h2 className="sr-only">All tools</h2>
+          <h2 className="mb-2 text-center text-xl font-bold text-foreground">Choose a tool category</h2>
+          <p className="mb-5 text-center text-sm text-muted-foreground">Select a tag to see the PDF tools you need.</p>
           <div className="mb-6 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Filter tools by category">
             {filters.map((f) => {
               const active = category === f.value || (category === "convert" && f.value.startsWith("convert"));
@@ -172,8 +172,8 @@ const Index = () => {
           {visible.length === 0 && (
             <div className="mx-auto max-w-md rounded-2xl border border-dashed border-border bg-card p-10 text-center">
               <p className="font-semibold text-foreground">{query ? `No tool matches “${query}”` : "No tools here"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Try a different word, or clear the search and filters.</p>
-              <Button variant="soft" className="mt-4" onClick={() => setParams({}, { replace: true })}>Show all tools</Button>
+              <p className="mt-1 text-sm text-muted-foreground">Try a different word or choose another category tag.</p>
+              <Button variant="soft" className="mt-4" onClick={() => update("q", "")}>Clear search</Button>
             </div>
           )}
         </section>
